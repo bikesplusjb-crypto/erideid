@@ -139,8 +139,34 @@ td.num,th.num{text-align:right;white-space:nowrap}
 <body>
 <div id="root"><div class="loading">Loading…</div></div>
 <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+/* Startup safety net: if the app hasn't started in 12 seconds, or a script error stops it,
+   show what happened with Try again / Reset sign-in instead of "Loading…" forever. */
+(function () {
+  var errs = [];
+  window.__ebpStarted = false;
+  function show(reason) {
+    if (window.__ebpStarted) return;
+    var root = document.getElementById("root"); if (!root) return;
+    var esc = function (t) { return String(t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+    root.innerHTML = '<div class="auth"><div class="card"><h1>eRideID didn\'t start</h1><p>' + esc(reason) + '</p>' +
+      (errs.length ? '<p class="small muted">Details: ' + esc(errs.slice(0, 3).join(" | ")) + '</p>' : '') +
+      '<p><button class="btn lime" onclick="location.reload()">Try again</button> ' +
+      '<button class="btn ghost" onclick="try{Object.keys(localStorage).forEach(function(k){if(/^sb-|^ebp\./.test(k))localStorage.removeItem(k)})}catch(e){};location.reload()">Reset sign-in</button></p>' +
+      '<p class="small muted">If this keeps happening, send a screenshot of this screen to eRideID support.</p></div></div>';
+  }
+  window.addEventListener("error", function (e) {
+    errs.push((e.message || "Script error") + (e.filename ? " (" + e.filename.split("/").pop() + ":" + e.lineno + ")" : ""));
+    if (e.target && e.target.tagName === "SCRIPT") errs.push("Couldn't load " + (e.target.src || "a script").split("/").pop());
+    setTimeout(function () { show("Something stopped the app from loading."); }, 300);
+  }, true);
+  window.addEventListener("unhandledrejection", function (e) { errs.push(String((e.reason && e.reason.message) || e.reason)); });
+  setTimeout(function () { show("It's taking too long to load. Check the internet connection, then try again."); }, 12000);
+  window.__ebpShowStartError = show;
+})();
+</script>
+<script src="vendor/supabase-2.120.0.js"></script>
+<script src="vendor/qrcode-generator-1.4.4.js"></script>
 <script src="config.js"></script>
 <script src="logic.js"></script>
 <script src="app.js"></script>

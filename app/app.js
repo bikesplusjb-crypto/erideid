@@ -8,7 +8,17 @@
   var L = window.ShopLogic;
   var cfg = window.EBIKEBUY_CONFIG || {};
   var configured = cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY && !/YOUR-/.test(cfg.SUPABASE_URL + cfg.SUPABASE_ANON_KEY);
-  var sb = configured && window.supabase ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
+  // A simple in-page lock instead of the browser's LockManager, which can stall sign-in
+  // in some Safari situations. The app runs in one tab, so this is safe.
+  var lockChain = Promise.resolve();
+  function pageLock(name, timeout, fn) { var run = lockChain.then(function () { return fn(); }); lockChain = run.catch(function () {}); return run; }
+  var sb = null;
+  try {
+    sb = configured && window.supabase ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, { auth: { lock: pageLock, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null;
+  } catch (e) { if (window.__ebpShowStartError) window.__ebpShowStartError("Couldn't start the sign-in system: " + e.message); }
+  function withTimeout(p, ms, label) {
+    return Promise.race([p, new Promise(function (_, rej) { setTimeout(function () { rej(new Error(label + " is taking too long. Check the connection and try again.")); }, ms); })]);
+  }
 
   var S = {
     user: null, memberships: [], shop: null, role: null,
@@ -78,9 +88,11 @@
       if (event === "PASSWORD_RECOVERY") { S.recovery = true; S.user = session && session.user; render(); return; }
       if (event === "SIGNED_OUT") { S.user = null; S.shop = null; S.loaded = false; render(); }
     });
-    var s = await sb.auth.getSession();
+    var s;
+    try { s = await withTimeout(sb.auth.getSession(), 8000, "Signing in"); }
+    catch (e) { s = { data: { session: null } }; try { Object.keys(localStorage).forEach(function (k) { if (/^sb-/.test(k)) localStorage.removeItem(k); }); } catch (x) {} }
     S.user = s.data.session ? s.data.session.user : null;
-    if (S.user) await loadMemberships();
+    if (S.user) { try { await withTimeout(loadMemberships(), 20000, "Loading your shops"); } catch (e) { window.__ebpStarted = true; $root.innerHTML = '<div class="auth"><div class="card banner err">' + esc(friendly(e)) + ' <button class="btn" onclick="location.reload()">Try again</button></div></div>'; return; } }
     render();
   }
 
@@ -111,6 +123,7 @@
   }
 
   function renderSetup() {
+    window.__ebpStarted = true;
     $root.innerHTML = '<div class="auth"><div class="card"><h1>Setup needed</h1><p>Add your Supabase Project URL and publishable (anon) key to <code>app/config.js</code>, then reload. See <code>README.md</code>.</p>' +
       '<p class="muted small">Never put a service_role or secret key in that file.</p></div></div>';
   }
@@ -585,12 +598,13 @@
   /* ---------------- render ---------------- */
   var renderSeq = 0;
   async function render() {
+    window.__ebpStarted = true;
     var seq = ++renderSeq;
     if (!sb) return renderSetup();
     if (S.recovery) return renderRecovery();
     if (!S.user) return renderAuth();
     if (!S.shop) return renderNoShop();
-    if (!S.loaded) { $root.innerHTML = '<div class="loading">Loading shop…</div>'; try { await reload(); } catch (e) { $root.innerHTML = '<div class="auth"><div class="card banner err">' + esc(friendly(e)) + ' <button class="btn" data-action="retry">Try again</button></div></div>'; return; } }
+    if (!S.loaded) { $root.innerHTML = '<div class="loading">Loading shop…</div>'; try { await withTimeout(reload(), 20000, "Loading your shop"); } catch (e) { $root.innerHTML = '<div class="auth"><div class="card banner err">' + esc(friendly(e)) + ' <button class="btn" data-action="retry">Try again</button></div></div>'; return; } }
     var r = route(), body;
     try {
       switch (r.name) {
@@ -640,7 +654,7 @@
   /* ---------------- camera scanner (phone, tablet or webcam) ---------------- */
   // Uses the browser's built-in QR reader where it exists (Chrome on Android);
   // otherwise loads jsQR (iPhone/iPad Safari, desktop). Needs HTTPS + camera permission.
-  var JSQR_URL = "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js";
+  var JSQR_URL = "vendor/jsqr-1.4.0.js";
   var cam = null;
   function loadScript(src) {
     return new Promise(function (res, rej) {
@@ -1018,5 +1032,5 @@
   document.addEventListener("visibilitychange", function () { if (!document.hidden) autoRefresh(); });
   window.addEventListener("focus", autoRefresh);
 
-  boot().catch(function (e) { $root.innerHTML = '<div class="auth"><div class="card banner err">' + esc(friendly(e)) + "</div></div>"; });
+  boot().catch(function (e) { window.__ebpStarted = true; $root.innerHTML = '<div class="auth"><div class="card banner err">' + esc(friendly(e)) + "</div></div>"; });
 })();
