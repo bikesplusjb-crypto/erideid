@@ -73,3 +73,10 @@ Render → the site → **Events** → pick an earlier deploy → **Rollback**. 
 - Supabase's built-in email sender allows only a few sign-up emails an hour. That's fine for the pilot; connect a real email sender (Supabase → Authentication → SMTP) before onboarding several shops.
 - The request form has a hidden anti-spam field but no rate limit. If spam shows up, add Cloudflare Turnstile.
 - Not built yet: owner bike pages, history transfer, approvals by text, photos, billing.
+
+## Editing the staff app
+
+`app/index.html` is built: every script is placed inside the page so phones that
+block separate script downloads still work. Edit `app/index.src.html`, `app/app.js`,
+`app/logic.js` or `app/config.js`, then run `node tools/build-app.js` and commit.
+`node tests/run.js` fails if you forget.

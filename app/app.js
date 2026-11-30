@@ -663,6 +663,17 @@
       document.head.appendChild(sc);
     });
   }
+  // The scanner library is built into the page (so phones that block script
+  // downloads still get it); fall back to downloading it.
+  function loadJsQR() {
+    if (window.jsQR) return Promise.resolve();
+    var src = document.getElementById("erx-scan-src");
+    if (src && src.textContent.length > 1000) {
+      try { var sc = document.createElement("script"); sc.text = src.textContent; document.head.appendChild(sc); } catch (e) {}
+      if (window.jsQR) return Promise.resolve();
+    }
+    return loadScript(JSQR_URL).catch(function () { return loadScript("https://unpkg.com/jsqr@1.4.0/dist/jsQR.js"); });
+  }
   function closeCamera() {
     if (!cam) return;
     cam.alive = false;
@@ -697,7 +708,7 @@
       try { var fm = await window.BarcodeDetector.getSupportedFormats(); if (fm.indexOf("qr_code") !== -1) detector = new window.BarcodeDetector({ formats: ["qr_code"] }); } catch (e) {}
     }
     if (!detector && !window.jsQR) {
-      try { await loadScript(JSQR_URL); } catch (e) { closeCamera(); return toast(e.message, true); }
+      try { await loadJsQR(); } catch (e) { closeCamera(); return toast(e.message, true); }
     }
     if (!cam) return;
     info.textContent = "Point the camera at the bike's QR label";
@@ -709,7 +720,7 @@
       if (video.readyState >= 2 && video.videoWidth) {
         if (detector) {
           try { var codes = await detector.detect(video); if (codes.length) text = codes[0].rawValue; fails = 0; }
-          catch (e) { if (++fails > 5) { detector = null; if (!window.jsQR) { try { await loadScript(JSQR_URL); } catch (x) {} } } }
+          catch (e) { if (++fails > 5) { detector = null; if (!window.jsQR) { try { await loadJsQR(); } catch (x) {} } } }
         } else if (window.jsQR) {
           var w = video.videoWidth, h = video.videoHeight, sc = Math.min(1, 720 / Math.max(w, h));
           canvas.width = Math.round(w * sc); canvas.height = Math.round(h * sc);

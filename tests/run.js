@@ -52,8 +52,11 @@ console.log("Shop app");
   // CSV
   const csv = S.toCSV([{ a: 'Say "hi", ok', b: "=HYPERLINK(1)" }], [{ label: "A", key: "a" }, { label: "B", key: "b" }]);
   check(csv === 'A,B\r\n"Say ""hi"", ok",\'=HYPERLINK(1)\r\n', "CSV quotes text and stops formulas running in Excel");
+  // the phone app page is built from its parts (node tools/build-app.js)
+  check(require("../tools/build-app.js").build() === fs.readFileSync(path.join(ROOT, "app/index.html"), "utf8"), "app/index.html is up to date (run: node tools/build-app.js)");
+  check(!/<script[^>]+src=/.test(fs.readFileSync(path.join(ROOT, "app/index.html"), "utf8")), "app page has every script built in (no separate downloads)");
   // no secrets in the browser files
-  const shopFiles = ["app/index.html", "app/app.js", "app/logic.js", "app/config.js", "index.html"].map(f => [f, fs.readFileSync(path.join(ROOT, f), "utf8")]);
+  const shopFiles = ["app/index.src.html", "app/app.js", "app/logic.js", "app/config.js", "index.html"].map(f => [f, fs.readFileSync(path.join(ROOT, f), "utf8")]);
   shopFiles.forEach(([f, txt]) => {
     if (/service_role|sb_secret_/i.test(txt.replace(/\/\/.*$/gm, "").replace(/never[^\n]*/gi, ""))) { sBad++; fail(`shop: ${f} mentions a service_role / secret key`); }
     (txt.match(/eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+/g) || []).forEach(j => {

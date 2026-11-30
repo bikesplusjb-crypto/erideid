@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>eRideID — Shop</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0B1B2B">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="eRideID">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{--lime:#2CC9B9;--lime-dk:#0E8A7E;--black:#0B1B2B;--ink:#1A1A1A;--grey:#5F6670;--line:#E3E3E1;--wash:#F6F6F4;
+  --alert:#B3300F;--alert-bg:#FDECE7;--warn:#8A5A00;--warn-bg:#FFF4DB;--ok:#2E6B12;--ok-bg:#EAF6DD;--blue:#1F5FA8;--blue-bg:#E7F0FA;
+  --f-head:'Montserrat',system-ui,sans-serif;--f-body:'Inter',system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:var(--f-body);color:var(--ink);background:var(--wash);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+a{color:var(--blue)}
+h1,h2,h3{font-family:var(--f-head);letter-spacing:-.01em;margin:0}
+h1{font-size:22px}h2{font-size:18px;margin-bottom:10px}h3{font-size:15px;margin:14px 0 6px}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{width:100%;padding:9px 10px;border:1px solid #C9CCCF;border-radius:7px;background:#fff;margin:3px 0 10px}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid #A6EDE4;outline-offset:1px;border-color:var(--lime-dk)}
+input[type=checkbox]{width:auto;margin:0 6px 0 0;vertical-align:middle}
+label{font-weight:600;font-size:13px;display:block}
+label.inline{display:inline-flex;align-items:center;font-weight:500;margin:4px 14px 10px 0}
+textarea{min-height:70px;resize:vertical}
+.btn{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:7px;padding:9px 14px;font-weight:700;cursor:pointer;
+  background:var(--black);color:#fff;text-decoration:none;margin:2px 4px 2px 0;font-size:14px;white-space:nowrap}
+.btn:hover{background:#1C3550}
+.btn.lime{background:var(--lime);color:var(--black)}.btn.lime:hover{background:#22B5A6}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid #C9CCCF}.btn.ghost:hover{background:var(--wash)}
+.btn.danger{background:var(--alert)}
+.btn.small{padding:5px 10px;font-size:13px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.muted{color:var(--grey)}.small{font-size:13px}
+.hidden{display:none!important}
+
+/* layout */
+.app{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh}
+.app>div{min-width:0}
+.side{background:var(--black);color:#fff;padding:16px 12px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{display:flex;gap:10px;align-items:center;padding:4px 6px 16px;text-decoration:none;color:#fff}
+.brand .dot{width:34px;height:34px;border-radius:50%;background:var(--lime);display:grid;place-items:center;color:#000;font-weight:900;font-family:var(--f-head)}
+.brand b{font-family:var(--f-head);font-size:15px;display:block;line-height:1.1}.brand small{color:#A9ADB2;font-size:11px;letter-spacing:.12em}
+.side nav a{display:block;color:#E8E8E6;text-decoration:none;padding:10px 12px;border-radius:7px;font-weight:600;margin:2px 0}
+.side nav a:hover{background:#13283C}
+.side nav a[aria-current=page]{background:var(--lime);color:#000}
+.side .shopname{font-size:12px;color:#A9ADB2;padding:14px 12px 4px;border-top:1px solid #1F3448;margin-top:14px}
+.top{display:flex;gap:10px;align-items:center;padding:12px 18px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+.top .search{flex:1 1 260px;margin:0}
+.top .scan{flex:0 1 190px;margin:0;border:2px dashed var(--lime-dk);background:#F1FFFD}
+.top input{margin:0}
+.content{padding:18px;max-width:1180px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;margin:0 0 14px}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.grid2>*,.grid3>*{min-width:0}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;text-decoration:none;color:inherit;display:block}
+.stat b{font-size:26px;font-family:var(--f-head);display:block}
+.stat:hover{border-color:var(--lime-dk)}
+.stat.alert{border-color:#F0B5A5;background:var(--alert-bg)}
+table{width:100%;border-collapse:collapse;background:#fff}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top;font-size:14px}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--grey)}
+tr.click{cursor:pointer}tr.click:hover td{background:#FAFAF8}
+td.num,th.num{text-align:right;white-space:nowrap}
+.tablewrap{overflow-x:auto}
+.pill{display:inline-block;border-radius:20px;padding:2px 9px;font-size:12px;font-weight:700;background:var(--blue-bg);color:var(--blue);white-space:nowrap}
+.pill.s-completed,.pill.e-approved{background:var(--ok-bg);color:var(--ok)}
+.pill.s-cancelled,.pill.e-superseded,.pill.e-declined{background:#EEE;color:#555}
+.pill.s-estimate_pending,.pill.s-waiting_parts,.pill.e-pending,.pill.e-change_requested{background:var(--warn-bg);color:var(--warn)}
+.pill.s-ready_pickup{background:var(--lime);color:#000}
+.pill.e-draft{background:#fff;color:var(--grey);border:1px solid #CCC}
+.safety{display:inline-block;background:var(--alert);color:#fff;border-radius:4px;padding:1px 7px;font-size:12px;font-weight:700}
+.rush{display:inline-block;background:var(--warn-bg);color:var(--warn);border-radius:4px;padding:1px 7px;font-size:12px;font-weight:700}
+.low{color:var(--alert);font-weight:700}
+.banner{border-radius:8px;padding:10px 12px;margin:0 0 12px;font-size:14px}
+.banner.demo{background:#FFF4DB;border:1px solid #F0D58E}
+.banner.pilot{background:var(--blue-bg);border:1px solid #BCD3EE}
+.banner.err{background:var(--alert-bg);border:1px solid #F0B5A5}
+.scanresult{margin:0 0 14px}
+.kv{display:grid;grid-template-columns:140px 1fr;gap:4px 12px;font-size:14px}
+.kv div:nth-child(odd){color:var(--grey)}
+.activity li{margin:0 0 8px;font-size:14px}
+.version{border:1px solid var(--line);border-radius:8px;padding:12px;margin:10px 0}
+.version.current{border-color:var(--lime-dk);box-shadow:0 0 0 2px #D5F5F1}
+.totals td{border:0;padding:3px 8px}
+.totals tr.grand td{font-weight:800;border-top:2px solid var(--ink)}
+.toast{position:fixed;right:16px;bottom:16px;max-width:420px;background:var(--black);color:#fff;padding:12px 16px;border-radius:8px;z-index:50;
+  box-shadow:0 6px 20px rgba(0,0,0,.25);font-size:14px}
+.toast.err{background:var(--alert)}
+.auth{max-width:420px;margin:8vh auto;padding:0 16px}
+.auth .card{padding:22px}
+.loading{padding:30px;text-align:center;color:var(--grey)}
+.empty{padding:18px;text-align:center;color:var(--grey);background:#FAFAF8;border-radius:8px}
+.printonly{display:none}
+.label{width:2.4in;border:1px dashed #999;padding:10px;text-align:center;margin:10px 0}
+.label .code{font-family:ui-monospace,Menlo,monospace;font-weight:700;font-size:15px;letter-spacing:.04em}
+.mono{font-family:ui-monospace,Menlo,monospace}
+.camscan{flex:0 0 auto;margin:0}
+.camwrap{position:fixed;inset:0;background:rgba(5,14,24,.92);z-index:60;display:grid;place-items:center;padding:16px}
+.cambox{width:min(520px,100%);text-align:center;color:#fff}
+.camview{position:relative;width:100%;aspect-ratio:3/4;max-height:70vh;background:#000;border-radius:14px;overflow:hidden}
+.camview video{width:100%;height:100%;object-fit:cover;display:block}
+.camframe{position:absolute;inset:18%;border:3px solid var(--lime);border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+.cambox p{margin:14px 0;font-size:16px}
+.cambox .btn.ghost{background:#fff}
+@media(max-width:860px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .side{position:static;height:auto;display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:10px}
+  .side nav{display:flex;flex-wrap:wrap;gap:2px}.side nav a{padding:7px 10px;font-size:14px}
+  .side .shopname{display:none}.brand{padding:0 8px 0 0}
+  .grid2,.grid3{grid-template-columns:1fr}
+  .top{position:static}
+  .top .scan{display:none}
+}
+@media print{
+  body{background:#fff;font-size:12pt}
+  .side,.top,.no-print,.btn,.toast,.scanresult,.banner.demo{display:none!important}
+  .app{display:block}.content{padding:0;max-width:none}
+  .card{border:0;padding:0;margin:0 0 12pt}
+  .printonly{display:block}
+  a{color:inherit;text-decoration:none}
+  .label{border:0}
+}
+</style>
+</head>
+<body>
+<div id="root"><div class="loading">Loading…</div></div>
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+<script>
+/* Startup safety net: if the app hasn't started in 12 seconds, or a script error stops it,
+   show what happened with Try again / Reset sign-in instead of "Loading…" forever. */
+(function () {
+  var errs = [];
+  window.__ebpStarted = false;
+  function show(reason) {
+    if (window.__ebpStarted) return;
+    var root = document.getElementById("root"); if (!root) return;
+    var esc = function (t) { return String(t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+    root.innerHTML = '<div class="auth"><div class="card"><h1>eRideID didn\'t start</h1><p>' + esc(reason) + '</p>' +
+      (errs.length ? '<p class="small muted">Details: ' + esc(errs.slice(0, 3).join(" | ")) + '</p>' : '') +
+      '<p><button class="btn lime" onclick="location.reload()">Try again</button> ' +
+      '<button class="btn ghost" onclick="try{Object.keys(localStorage).forEach(function(k){if(/^sb-|^ebp\./.test(k))localStorage.removeItem(k)})}catch(e){};location.reload()">Reset sign-in</button></p>' +
+      '<p class="small muted">If this keeps happening, send a screenshot of this screen to eRideID support.</p></div></div>';
+  }
+  window.addEventListener("error", function (e) {
+    var el = e.target;
+    if (el && el.tagName === "SCRIPT") {
+      errs.push("Couldn't load " + (el.src || "a script").split("/").pop().split("?")[0] + (el.getAttribute("data-has-backup") ? " (trying backup)" : ""));
+      return; // the loader below tries the next copy, or explains what was blocked
+    } else {
+      errs.push((e.message || "Script error") + (e.filename ? " (" + e.filename.split("/").pop().split("?")[0] + ":" + e.lineno + ")" : ""));
+    }
+    setTimeout(function () { show("Something stopped the app from loading."); }, 300);
+  }, true);
+  window.addEventListener("unhandledrejection", function (e) { errs.push(String((e.reason && e.reason.message) || e.reason)); });
+  setTimeout(function () { show("It's taking too long to load. Check the internet connection, then try again."); }, 20000);
+  window.__ebpShowStartError = show;
+})();
+</script>
+<!--INLINE vendor/erx-core-2120.js-->
+<!--INLINE vendor/erx-qr-144.js-->
+<!--INLINE config.js-->
+<!--INLINE logic.js-->
+<!--INLINE-TEXT erx-scan-src vendor/erx-scan-140.js-->
+<!--INLINE app.js-->
+</body>
+</html>

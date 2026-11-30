@@ -1,0 +1,26 @@
+// Builds app/index.html from app/index.src.html by placing every script
+// directly inside the page. Some phones (content blockers, filtered networks)
+// refuse separate script downloads from the site, so the app ships as one page.
+//
+// Run after changing anything in app/:   node tools/build-app.js
+const fs = require("fs"), path = require("path");
+const APP = path.join(__dirname, "..", "app");
+
+function read(rel) {
+  const s = fs.readFileSync(path.join(APP, rel), "utf8");
+  if (/<\/script/i.test(s) || /<!--/.test(s)) throw new Error(rel + " contains </script or <!-- and can't be placed inside the page");
+  return s;
+}
+
+function build() {
+  let html = fs.readFileSync(path.join(APP, "index.src.html"), "utf8");
+  html = html.replace(/<!--INLINE-TEXT (\S+) (\S+)-->/g, (_, id, rel) => `<script type="text/plain" id="${id}">\n${read(rel)}\n</script>`);
+  html = html.replace(/<!--INLINE (\S+)-->/g, (_, rel) => `<script>/* ${rel} */\n${read(rel)}\n</script>`);
+  return html.replace(/^<!DOCTYPE html>\n/i, "<!DOCTYPE html>\n<!-- Built by tools/build-app.js from app/index.src.html. Edit that file, then run: node tools/build-app.js -->\n");
+}
+
+module.exports = { build };
+if (require.main === module) {
+  fs.writeFileSync(path.join(APP, "index.html"), build());
+  console.log("app/index.html built (" + Math.round(fs.statSync(path.join(APP, "index.html")).size / 1024) + " KB)");
+}
