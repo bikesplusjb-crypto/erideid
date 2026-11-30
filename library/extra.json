@@ -1,0 +1,153 @@
+{
+  "_readme": "eRideID additions to the Tech library: scooter articles (same shape as learn.json articles) and shop inspection checklists. Keep it general and factual; no manufacturer-specific numbers or error codes without a maker source. Run `node tools/build-library.js` then `node tools/build-app.js` after editing.",
+  "articles": [
+    {
+      "slug": "scooter-folding-stem",
+      "title": "Scooter folding latch and stem",
+      "category": "Scooters",
+      "aka": ["folding mechanism", "stem latch", "stem wobble", "folding joint", "handlebar wobble"],
+      "what": "The hinge and latch that let an electric scooter's stem fold down, plus the stem tube that holds the handlebar.",
+      "does": "It holds the stem rigid while riding. The rider's weight and steering loads pass through it, so a loose or worn latch is a safety problem, not just a rattle.",
+      "symptoms": [
+        "Stem wobbles forward and back, or side to side, when braking or going over bumps",
+        "Clicking or knocking from the folding joint",
+        "Latch lever that closes too easily or won't stay closed",
+        "Cracks or bent metal near the hinge"
+      ],
+      "checks": [
+        "With the scooter unfolded and latched, hold the front brake and rock the handlebar forward and back: there should be no play at the hinge.",
+        "Inspect the hinge, latch hook and stem base for cracks, especially after a crash or curb strike.",
+        "Check the safety catch or secondary lock engages, if the scooter has one."
+      ],
+      "care": [
+        "Most latches have an adjustment screw or shims to take up play; follow the maker's service instructions.",
+        "Don't keep riding a stem that wobbles. A failed folding joint can drop the rider at speed.",
+        "Replace cracked or bent hinge parts rather than straightening them."
+      ],
+      "related": ["scooter-tires", "scooter-brakes"],
+      "keywords": ["wobble", "stem", "fold", "latch", "loose handlebar", "rattle", "hinge"],
+      "links": []
+    },
+    {
+      "slug": "scooter-tires",
+      "title": "Scooter tires: air-filled vs solid",
+      "category": "Scooters",
+      "aka": ["pneumatic tire", "solid tire", "honeycomb tire", "tubeless scooter tire", "inner tube"],
+      "what": "Electric scooters use either air-filled (pneumatic) tires, with or without an inner tube, or solid or honeycomb tires with no air.",
+      "does": "Air-filled tires grip better and soak up bumps. Solid tires can't go flat but ride harder, grip less in the wet, and pass more vibration into the frame, stem and electronics.",
+      "symptoms": [
+        "Air tires: slow leaks, flats, soft feel, or a tire rolling off the rim in turns",
+        "Solid tires: cracking, chunks missing, or a harsh ride that loosens bolts",
+        "Wobble or thumping from a tire not seated evenly on the rim"
+      ],
+      "checks": [
+        "Check pressure against the number on the tire sidewall or the maker's spec; small scooter tires lose pressure quickly.",
+        "Look for cuts, bulges, worn-through tread and cracking on both tire types.",
+        "Spin each wheel and watch the tire bead line for even seating."
+      ],
+      "care": [
+        "Check air pressure weekly; under-inflated small tires pinch-flat easily.",
+        "Small scooter tires are tight to fit. Use proper tire levers and protect the rim and motor cables.",
+        "If switching between solid and air tires, confirm the rim and fork are made for that tire type."
+      ],
+      "related": ["tire-pressure", "scooter-folding-stem"],
+      "keywords": ["flat", "puncture", "solid tire", "tube", "pressure", "scooter tire"],
+      "links": []
+    },
+    {
+      "slug": "scooter-brakes",
+      "title": "Scooter brakes",
+      "category": "Scooters",
+      "aka": ["drum brake", "disc brake", "regen braking", "electronic brake", "foot brake", "fender brake"],
+      "what": "Electric scooters stop with some mix of mechanical brakes (drum, disc or a foot-pressed rear fender) and electronic braking through the motor (regenerative or electric braking).",
+      "does": "The mechanical brakes do the real stopping. Electronic braking helps slow the scooter but drops away if the battery or controller has a fault, so it can't be relied on alone.",
+      "symptoms": [
+        "Lever pulls all the way to the bar, or feels spongy",
+        "Squealing, grinding or a pulsing feel when braking",
+        "Scooter stops much more weakly than before",
+        "Motor keeps driving when the brake lever is pulled (brake cutoff switch fault)"
+      ],
+      "checks": [
+        "Pull each lever with the wheel lifted: the wheel should stop firmly, and the motor should cut out.",
+        "Check pads or drum adjustment, rotor straightness and cable condition.",
+        "With power on, confirm the brake light (if fitted) lights and the throttle won't drive the motor while the brake is held."
+      ],
+      "care": [
+        "Adjust cable brakes as they wear; drum brakes usually have an adjuster at the lever or wheel.",
+        "Keep oil and lubricants away from discs and pads.",
+        "Never ride with the brake cutoff switches disconnected."
+      ],
+      "related": ["brake-pads", "rotors", "motor-cutoff"],
+      "keywords": ["brakes", "stopping", "squeal", "regen", "drum", "won't stop"],
+      "links": []
+    },
+    {
+      "slug": "scooter-water",
+      "title": "Scooters and water",
+      "category": "Scooters",
+      "aka": ["IP rating", "water damage", "rain", "puddle", "waterproof"],
+      "what": "How rain, puddles and washing affect an electric scooter. Its battery and controller usually sit low in the deck, close to road spray.",
+      "does": "Many scooters carry an IP rating for splash resistance, but that is tested on a new scooter with every seal in place. Water that gets into the deck can corrode connectors and damage the battery or controller.",
+      "symptoms": [
+        "Cuts out or shows errors after riding in rain",
+        "Throttle or display acting up after washing",
+        "Corrosion or white powder on connectors under the deck plate",
+        "Battery won't charge after getting wet"
+      ],
+      "checks": [
+        "If it got soaked, keep it powered off and don't charge it until it is fully dry.",
+        "Open the deck plate (if the maker allows) and look for water, corrosion and damaged seals.",
+        "Check the charge port cover is present and closes."
+      ],
+      "care": [
+        "Don't pressure-wash or hose a scooter. Wipe it down instead.",
+        "Replace torn deck gaskets and missing charge port covers.",
+        "Treat a battery that was submerged as damaged; see battery safety."
+      ],
+      "related": ["water-exposure", "lithium-ion-battery", "battery-connectors"],
+      "keywords": ["rain", "wet", "water", "puddle", "ip rating", "washed"],
+      "links": [{ "label": "Battery safety", "href": "#/library/safety" }]
+    }
+  ],
+  "checklists": {
+    "ebike": {
+      "title": "E-bike intake inspection",
+      "items": [
+        "Battery: no swelling, cracks, heat, leaks or smell; locks into mount",
+        "Charger and charge port: correct charger, port clean and undamaged",
+        "Display powers on; record any error code shown",
+        "Motor assist works in each level; walk mode if fitted",
+        "Throttle (if fitted) responds and returns",
+        "Brake levers cut motor power",
+        "Brakes: pad wear, rotor condition, lever feel",
+        "Tires: pressure, tread, cuts; tubes/sealant",
+        "Wheels: true, spokes tight, axle nuts / thru-axles tight",
+        "Drivetrain: chain wear and lube, shifting, cassette/chainring",
+        "Headset, stem and handlebar tight; no play",
+        "Cables and connectors: no chafing or loose plugs",
+        "Lights and horn/bell work",
+        "Frame and fork: no cracks or damage",
+        "Class label present and matches display settings"
+      ]
+    },
+    "escooter": {
+      "title": "E-scooter intake inspection",
+      "items": [
+        "Battery and deck: no swelling, heat, smell or deck bulging",
+        "Charger and charge port: correct charger, port cover present",
+        "Display powers on; record any error code shown",
+        "Throttle responds and returns to zero",
+        "Brake levers cut motor power; brake light works",
+        "Brakes: drum/disc adjustment, pad wear, lever feel",
+        "Folding latch and stem: no play, safety catch engages",
+        "Handlebar and grips tight; no stem wobble",
+        "Tires: pressure or solid-tire condition, seated evenly",
+        "Wheels and motor: no noise, axle nuts tight, cable intact",
+        "Suspension (if fitted): no knocking or leaks",
+        "Deck plate and gaskets: screws present, no water inside",
+        "Lights and horn/bell work",
+        "Kickstand holds; no cracks in deck, stem or fork"
+      ]
+    }
+  }
+}

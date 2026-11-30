@@ -112,5 +112,60 @@ console.log("Billing");
   if (!bad) ok("read-only gate, plan protection, no secret keys, pricing copy, Stripe webhook logic");
 }
 
+
+/* ---------- 4. tech library ---------- */
+console.log("Tech library");
+{
+  let bad = 0; const check = (c, m) => { if (!c) { bad++; fail("library: " + m); } };
+  const built = require("../tools/build-library.js").build();
+  const onDisk = fs.readFileSync(path.join(ROOT, "app/library-data.js"), "utf8");
+  const fresh = JSON.stringify(built).replace(/<\//g, "<\\/").replace(/<!--/g, "<\\u0021--");
+  check(onDisk.replace(/"built":"[0-9-]+"/, "") .includes(fresh.replace(/"built":"[0-9-]+"/, "")), "app/library-data.js is up to date (run: node tools/build-library.js)");
+  // every code has a source on the maker's own site and a check date
+  built.codes.codes.forEach(c => {
+    const sys = built.codes.systems[c.system];
+    check(sys, "code " + c.code + " has a known system");
+    if (!sys) return;
+    let host = ""; try { host = new URL(c.source_url).hostname; } catch (e) {}
+    check(sys.source_domains.some(d => host === d || host.endsWith("." + d)), c.system + " " + c.code + " source is on the maker's site (" + host + ")");
+    check(/^\d{4}-\d{2}-\d{2}$/.test(c.verified_on || ""), c.system + " " + c.code + " has a check date");
+  });
+  const keys = built.codes.codes.map(c => c.system + "~" + c.code);
+  check(new Set(keys).size === keys.length, "no duplicate codes");
+  // diagnosis flows: every path leads somewhere real and starts with the battery check
+  const dx = built.diagnose;
+  dx.start.options.forEach(o => check(dx.flows[o.flow], "start option points at flow " + o.flow));
+  Object.entries(dx.flows).forEach(([fid, f]) => {
+    check(f.steps[f.first] || dx.shared[f.first], fid + " first step exists");
+    Object.entries(f.steps).forEach(([sid, st]) => {
+      (st.options || []).forEach(o => check(o.next === "@flow" || f.steps[o.next] || dx.shared[o.next], fid + "/" + sid + " -> " + o.next + " exists"));
+      (st.links || []).forEach(l => check(l.flow ? dx.flows[l.flow] : /^(#\/library|https:)/.test(l.href), fid + "/" + sid + " link " + (l.flow || l.href)));
+    });
+  });
+  // links inside the app go to library screens that exist
+  const routes = ["", "codes", "code", "articles", "article", "diagnose", "recalls", "checklists", "safety", "ride"];
+  const slugs = new Set(built.articles.map(a => a.slug));
+  const internal = [];
+  built.articles.forEach(a => (a.links || []).forEach(l => internal.push(l.href)));
+  Object.values(built.pages).forEach(pg => { for (const m of pg.html.matchAll(/href="([^"]+)"/g)) internal.push(m[1]); });
+  internal.filter(h => h.startsWith("#/")).forEach(h => {
+    const parts = h.split("?")[0].split("/");
+    check(parts[1] === "library" && routes.includes(parts[2] || "") && (parts[2] !== "article" || slugs.has(parts[3])), "in-app link " + h + " goes to a real screen");
+  });
+  built.articles.forEach(a => check(a.slug && a.title && a.what && a.category, "article " + a.slug + " has title, summary and category"));
+  check(built.articles.some(a => a.category === "Scooters"), "scooter articles are included");
+  check(built.checklists.ebike && built.checklists.escooter, "e-bike and scooter checklists exist");
+  built.recalls.items.forEach(r => check(/^https:\/\/www\.cpsc\.gov\//.test(r.url), "recall " + r.brand + " links to cpsc.gov"));
+  // shop-neutral: no state-only law content, no single-shop branding
+  const txt = JSON.stringify(built);
+  check(!/florida/i.test(txt), "no Florida-only content");
+  check(!/bikes plus|772-692|7726925505/i.test(txt), "no Bikes Plus branding or phone number");
+  check(!/<script|on[a-z]+=/i.test(Object.values(built.pages).map(p => p.html).join("")), "reference pages contain no scripts");
+  const app = fs.readFileSync(path.join(ROOT, "app/app.js"), "utf8");
+  const v = fs.readFileSync(path.join(ROOT, "sql/008_vehicles.sql"), "utf8");
+  check(/'ebike', 'escooter', 'other'/.test(v) && /\["ebike", "E-bike"\], \["escooter", "E-scooter"\], \["other"/.test(app), "vehicle types match between app and database");
+  if (!bad) ok(built.codes.codes.length + " codes with maker sources, " + Object.keys(dx.flows).length + " diagnosis flows, " + built.articles.length + " articles, " + built.recalls.items.length + " recalls, links all resolve");
+}
+
 console.log(failed ? `\n${failed} check(s) failed` : "\nAll checks passed");
 process.exit(failed ? 1 : 0);

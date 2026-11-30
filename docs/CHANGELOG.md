@@ -52,3 +52,9 @@ Moved into the ebikebuy repo at `shop/` so Render publishes it with the site.
 
 ## Build 27
 Supabase starter: sign-in, shop creation, customers, bikes, tickets, first RLS policies.
+
+## 2026-11-30 · Tech library and scooters
+- Tech library (menu → Tech library): guided diagnosis, 91 Bosch/Bafang/Shimano error codes with maker sources, 37 articles (incl. 4 scooter articles), 32 CPSC recalls, battery safety, pre-ride customer handout, e-bike and e-scooter intake checklists. Content moved over from EbikeBuy (no affiliate store), rewritten shop-neutral, Florida-only law page removed.
+- From a ticket: Tech help card opens diagnosis, codes filtered to the vehicle's motor system, recall check by brand; "Add to ticket" saves findings to the ticket activity; checklist drops into inspection findings.
+- Bikes can be e-bikes, e-scooters or other, with a motor system (sql/008_vehicles.sql).
+- Edit content in library/, then `node tools/build-library.js && node tools/build-app.js`.

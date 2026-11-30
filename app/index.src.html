@@ -125,6 +125,23 @@ td.num,th.num{text-align:right;white-space:nowrap}
   .top{position:static}
   .top .scan{display:none}
 }
+
+/* Tech library */
+.libtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-bottom:14px}
+.libtile{display:flex;flex-direction:column;gap:4px;text-decoration:none;color:inherit;padding:12px;border:1px solid var(--line,#e2e2dd);border-radius:12px;background:#fff}
+.libtile:hover{border-color:var(--lime,#2CC9B9)}
+.libtile b{font-size:15px}
+.dxopts{display:flex;flex-direction:column;gap:8px;max-width:640px}
+.dxopt{text-align:left;justify-content:flex-start;white-space:normal;padding:12px 14px}
+.pill.lib-danger{background:#fde2e1;color:#9b1c1c}.pill.lib-stop{background:#fff1d6;color:#8a5300}.pill.lib-check{background:#e3f4f1;color:#1d5c53}
+.dxresult.lib-danger{border-left:5px solid #c0392b}.dxresult.lib-stop{border-left:5px solid #e09b2d}.dxresult.lib-check{border-left:5px solid #62c6b7}
+.libchk{list-style:none;padding:0}.libchk li{padding:6px 0;border-bottom:1px solid #eee}
+.libpage section{margin-bottom:18px}.libpage .rule{display:none}.libpage h2{margin-top:6px}
+.libpage .callout,.libpage .sos{background:#f6f6f2;border-radius:10px;padding:10px 12px;margin:10px 0}
+.libpage .sos{background:#fde2e1}.libpage .callout--warn{background:#fff1d6}
+.libpage .btnrow{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.libpage .btn--alert{background:#c0392b;color:#fff}
+.libpage .chk{list-style:none;padding:0}.libpage .chk li{padding:8px 0;border-bottom:1px solid #eee}.libpage .chk label{display:flex;gap:10px;align-items:flex-start}.libpage .chk span{display:block;color:#555;font-size:14px}
+.libpage .srcs{font-size:13px;color:#666}
 @media print{
   body{background:#fff;font-size:12pt}
   .side,.top,.no-print,.btn,.toast,.scanresult,.banner.demo{display:none!important}
@@ -174,6 +191,8 @@ td.num,th.num{text-align:right;white-space:nowrap}
 <!--INLINE vendor/erx-qr-144.js-->
 <!--INLINE config.js-->
 <!--INLINE logic.js-->
+<!--INLINE library-data.js-->
+<!--INLINE library.js-->
 <!--INLINE-TEXT erx-scan-src vendor/erx-scan-140.js-->
 <!--INLINE app.js-->
 </body>

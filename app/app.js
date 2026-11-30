@@ -77,7 +77,7 @@
     var h = (location.hash || "#/dashboard").replace(/^#\/?/, "").split("?");
     var parts = h[0].split("/"); var q = {};
     (h[1] || "").split("&").forEach(function (kv) { if (!kv) return; var p = kv.split("="); q[decodeURIComponent(p[0])] = decodeURIComponent(p[1] || ""); });
-    return { name: parts[0] || "dashboard", id: parts[1] || null, q: q };
+    return { name: parts[0] || "dashboard", id: parts[1] || null, q: q, parts: parts };
   }
   function go(hash) { if (location.hash === hash) render(); else location.hash = hash; }
   window.addEventListener("hashchange", function () { render(); });
@@ -156,7 +156,7 @@
   }
 
   /* ---------------- shell ---------------- */
-  var NAV = [["dashboard", "Dashboard"], ["queue", "Repair queue"], ["customers", "Customers"], ["bikes", "Bikes"], ["inventory", "Inventory"], ["settings", "Settings"]];
+  var NAV = [["dashboard", "Dashboard"], ["queue", "Repair queue"], ["customers", "Customers"], ["bikes", "Bikes"], ["inventory", "Inventory"], ["library", "Tech library"], ["settings", "Settings"]];
   function shell(active, body) {
     var section = { ticket: "queue", customer: "customers", bike: "bikes", item: "inventory", newticket: "queue", label: "bikes" }[active] || active;
     var r = route();
@@ -264,7 +264,7 @@
     if (!S.customers.length) return '<div class="card"><h1>New ticket</h1><p>Add a customer and their bike first.</p><a class="btn lime" href="#/customers?new=1">+ Add customer</a></div>';
     return '<div class="card" style="max-width:720px"><h1 style="margin-bottom:12px">New repair ticket</h1><form data-form="newticket">' +
       '<label for="nt-c">Customer</label><select id="nt-c" name="customer_id" data-action-change="pickcustomer" required><option value="">Choose…</option>' + customerOptions(cid) + "</select>" +
-      '<label for="nt-b">Bike</label><select id="nt-b" name="bike_id" required>' + (bikes.length ? bikes.map(function (b) {
+      '<label for="nt-b">Bike or scooter</label><select id="nt-b" name="bike_id" required>' + (bikes.length ? bikes.map(function (b) {
         return '<option value="' + b.id + '"' + (bike && b.id === bike.id ? " selected" : "") + ">" + esc(bikeName(b)) + (cid ? "" : " — " + esc(custName(b.customer_id))) + "</option>";
       }).join("") : '<option value="">No bikes for this customer</option>') + "</select>" +
       (cid ? '<p class="small"><a href="#/bikes?new=1&customer=' + cid + '">+ Add a bike for this customer</a></p>' : "") +
@@ -317,9 +317,9 @@
       (next.length ? '<label for="st-note" style="margin-top:8px">Note for this change (optional)</label><input id="st-note" maxlength="500" placeholder="e.g. waiting on pads from QBP">' : "") +
       (next.indexOf("approved") !== -1 && !initialApproved ? '<p class="small muted">Approved is set by recording the customer\'s decision on the estimate.</p>' : "") + "</div>";
 
-    var details = '<div class="grid2"><div class="card"><h2>Customer &amp; bike</h2><div class="kv">' +
+    var details = '<div class="grid2"><div class="card"><h2>Customer &amp; vehicle</h2><div class="kv">' +
       "<div>Customer</div><div><a href=\"#/customer/" + c.id + '">' + esc(c.name) + "</a></div><div>Phone</div><div>" + esc(c.phone || "—") + "</div>" +
-      "<div>Bike</div><div><a href=\"#/bike/" + b.id + '">' + esc(bikeName(b)) + "</a>" + (b.model_year ? " (" + esc(b.model_year) + ")" : "") + "</div>" +
+      "<div>" + esc(vehicleLabel(b)) + "</div><div><a href=\"#/bike/" + b.id + '">' + esc(bikeName(b)) + "</a>" + (b.model_year ? " (" + esc(b.model_year) + ")" : "") + "</div>" +
       "<div>Serial</div><div class=mono>" + esc(b.serial_number || "—") + "</div><div>Passport</div><div class=mono>" + esc(b.passport_code || "") + "</div>" +
       "<div>Odometer</div><div>" + (b.odometer != null ? esc(b.odometer) + " " + esc(b.odometer_unit) : "—") + "</div>" +
       "<div>Checked in</div><div>" + when(t.created_at) + "</div>" + (t.completed_at ? "<div>Completed</div><div>" + when(t.completed_at) + "</div>" : "") + "</div></div>" +
@@ -329,7 +329,8 @@
       '<label class="inline"><input type="checkbox" name="rush"' + (t.priority === "rush" ? " checked" : "") + "> Rush</label><br>" +
       '<button class="btn no-print" type="submit">Save</button></form></div></div>';
 
-    var insp = '<div class="card"><h2>Inspection findings</h2><form data-form="inspection"><label class="hidden" for="in-f">Findings</label><textarea id="in-f" name="findings" rows="4" maxlength="10000" placeholder="What the mechanic found">' +
+    var tech = closed ? "" : '<div class="card no-print"><h2>Tech help</h2>' + techLinks(b, t.id) + "</div>";
+    var insp = tech + '<div class="card"><h2>Inspection findings</h2><form data-form="inspection"><label class="hidden" for="in-f">Findings</label><textarea id="in-f" name="findings" rows="4" maxlength="10000" placeholder="What the mechanic found">' +
       esc(T.inspection ? T.inspection.findings : "") + '</textarea><button class="btn no-print" type="submit">Save findings</button>' +
       (T.inspection ? ' <span class="small muted">Last saved ' + when(T.inspection.updated_at) + "</span>" : "") + "</form></div>";
 
@@ -469,32 +470,40 @@
   }
 
   /* ----- bikes ----- */
+  var VEHICLE_TYPES = [["ebike", "E-bike"], ["escooter", "E-scooter"], ["other", "Other (e-trike, e-unicycle…)"]];
+  function vehicleLabel(b) { var v = VEHICLE_TYPES.filter(function (x) { return x[0] === (b && b.vehicle_type || "ebike"); })[0]; return v ? v[1] : "E-bike"; }
+  function driveName(id) { var s = window.ERXLib ? window.ERXLib.systems().filter(function (x) { return x[0] === id; })[0] : null; return s ? s[1] : (id || ""); }
   function bikeFields(b, cid) {
     b = b || {};
+    var vt = b.vehicle_type || "ebike";
+    var typeList = vt === "escooter" ? "<option>Commuter</option><option>Performance</option><option>Off-road</option><option>Seated</option><option>Kids</option>" :
+      "<option>Commuter</option><option>Fat tire</option><option>Folding</option><option>Cruiser</option><option>Cargo</option><option>Trike</option><option>Mountain</option><option>Road</option>";
     return '<div class="grid3"><div><label>Customer *</label><select name="customer_id" required><option value="">Choose…</option>' + customerOptions(b.customer_id || cid) + "</select></div>" +
+      '<div><label>Vehicle</label><select name="vehicle_type">' + VEHICLE_TYPES.map(function (v) { return '<option value="' + v[0] + '"' + (vt === v[0] ? " selected" : "") + ">" + v[1] + "</option>"; }).join("") + "</select></div>" +
+      '<div><label>Motor system</label><select name="drive_system"><option value="">Not sure / other</option>' + (window.ERXLib ? window.ERXLib.systems() : []).map(function (x) { return '<option value="' + x[0] + '"' + (b.drive_system === x[0] ? " selected" : "") + ">" + esc(x[1]) + "</option>"; }).join("") + "</select></div>" +
       '<div><label>Brand</label><input name="brand" maxlength="80" value="' + esc(b.brand || "") + '"></div><div><label>Model</label><input name="model" maxlength="120" value="' + esc(b.model || "") + '"></div>' +
       '<div><label>Year</label><input name="model_year" maxlength="4" inputmode="numeric" value="' + esc(b.model_year || "") + '"></div>' +
-      '<div><label>Type</label><input name="bike_type" maxlength="60" list="biketypes" value="' + esc(b.bike_type || "") + '" placeholder="Commuter, fat tire, trike…"></div>' +
+      '<div><label>Type</label><input name="bike_type" maxlength="60" list="biketypes" value="' + esc(b.bike_type || "") + '" placeholder="Commuter, fat tire, folding…"></div>' +
       '<div><label>Serial number (private)</label><input name="serial_number" maxlength="80" value="' + esc(b.serial_number || "") + '" autocomplete="off"></div>' +
       '<div><label>Odometer</label><input name="odometer" inputmode="decimal" value="' + esc(b.odometer == null ? "" : b.odometer) + '"></div>' +
       '<div><label>Units</label><select name="odometer_unit"><option value="mi"' + (b.odometer_unit !== "km" ? " selected" : "") + '>miles</option><option value="km"' + (b.odometer_unit === "km" ? " selected" : "") + ">km</option></select></div>" +
       (b.id ? '<div><label>Passport code</label><input name="passport_code" maxlength="20" class="mono" value="' + esc(b.passport_code) + '" pattern="EBP-[0-9A-Fa-f]{10}" title="EBP- followed by 10 letters/numbers (0-9, A-F)"></div>' : "") +
-      "</div><datalist id=\"biketypes\"><option>Commuter</option><option>Fat tire</option><option>Folding</option><option>Cruiser</option><option>Cargo</option><option>Trike</option><option>Mountain</option><option>Road</option></datalist>";
+      "</div><datalist id=\"biketypes\">" + typeList + "</datalist>";
   }
 
   function vBikes(q) {
     var term = (q.s || "").toLowerCase();
     var list = S.bikes.filter(function (b) { return q.archived === "1" || !b.archived_at; }).filter(function (b) {
       if (!term) return true;
-      return [b.name, b.brand, b.model, b.serial_number, b.passport_code, custName(b.customer_id)].join(" ").toLowerCase().indexOf(term) !== -1;
+      return [b.name, b.brand, b.model, b.serial_number, b.passport_code, custName(b.customer_id), vehicleLabel(b), driveName(b.drive_system)].join(" ").toLowerCase().indexOf(term) !== -1;
     });
-    return '<div class="row" style="margin-bottom:12px"><h1>Bikes</h1><button class="btn ghost" data-action="export" data-what="bikes">Export CSV</button></div>' +
-      '<div class="card"><h2>Add bike</h2><form data-form="addbike">' + bikeFields(null, q.customer) + '<button class="btn lime" type="submit">Save bike</button></form>' +
+    return '<div class="row" style="margin-bottom:12px"><h1>Bikes &amp; scooters</h1><button class="btn ghost" data-action="export" data-what="bikes">Export CSV</button></div>' +
+      '<div class="card"><h2>Add a bike or scooter</h2><form data-form="addbike">' + bikeFields(null, q.customer) + '<button class="btn lime" type="submit">Save bike</button></form>' +
       '<p class="small muted">Each bike gets a passport code for its QR label. The label shows the code and bike only, never the owner\'s details.</p></div>' +
       '<div class="card"><form data-form="bikefilter" class="row" style="justify-content:flex-start"><div style="flex:1 1 260px"><label for="bf">Find</label><input id="bf" name="s" type="search" value="' + esc(q.s || "") + '" placeholder="brand, model, serial, passport, owner"></div>' +
       '<label class="inline"><input type="checkbox" name="archived"' + (q.archived === "1" ? " checked" : "") + "> Show archived</label></form>" +
-      (list.length ? "<table><thead><tr><th>Bike</th><th>Owner</th><th>Serial</th><th>Passport</th></tr></thead><tbody>" + list.map(function (b) {
-        return '<tr class="click" data-href="#/bike/' + b.id + '"><td><a href="#/bike/' + b.id + '">' + esc(bikeName(b)) + "</a>" + (b.model_year ? " " + esc(b.model_year) : "") + (b.archived_at ? ' <span class="pill e-superseded">archived</span>' : "") +
+      (list.length ? "<table><thead><tr><th>Vehicle</th><th>Owner</th><th>Serial</th><th>Passport</th></tr></thead><tbody>" + list.map(function (b) {
+        return '<tr class="click" data-href="#/bike/' + b.id + '"><td><a href="#/bike/' + b.id + '">' + esc(bikeName(b)) + "</a>" + (b.model_year ? " " + esc(b.model_year) : "") + (b.vehicle_type && b.vehicle_type !== "ebike" ? ' <span class="pill">' + esc(vehicleLabel(b)) + "</span>" : "") + (b.archived_at ? ' <span class="pill e-superseded">archived</span>' : "") +
           "</td><td>" + esc(custName(b.customer_id)) + '</td><td class="mono small">' + esc(b.serial_number || "") + '</td><td class="mono small">' + esc(b.passport_code) + "</td></tr>";
       }).join("") + "</tbody></table>" : '<div class="empty">No bikes' + (term ? " match." : " yet.") + "</div>") + "</div>";
   }
@@ -505,7 +514,19 @@
     return '<div class="row" style="margin-bottom:12px"><h1>' + esc(bikeName(b)) + (b.archived_at ? ' <span class="pill e-superseded">archived</span>' : "") + '</h1><span><a class="btn ghost" href="#/label/' + id + '">Print QR label</a><a class="btn lime" href="#/newticket?bike=' + id + '">+ New ticket</a></span></div>' +
       '<div class="card"><form data-form="editbike" data-id="' + id + '">' + bikeFields(b) + '<label>Notes</label><textarea name="notes" maxlength="2000">' + esc(b.notes || "") + "</textarea>" +
       '<button class="btn" type="submit">Save</button> <button class="btn ghost" type="button" data-action="archive" data-table="bikes" data-id="' + id + '" data-on="' + (b.archived_at ? "0" : "1") + '">' + (b.archived_at ? "Restore" : "Archive") + "</button></form></div>" +
+      '<div class="card"><h2>Tech help</h2><p class="small muted">' + esc(vehicleLabel(b)) + (b.drive_system ? " · " + esc(driveName(b.drive_system)) + " motor system" : " · set the motor system above to filter error codes") + "</p>" + techLinks(b, null) + "</div>" +
       '<div class="card"><h2>Service history</h2>' + ticketTable(tickets) + "</div>";
+  }
+  // Shortcuts into the Tech library for this vehicle (and ticket, so findings can be added to it).
+  function techLinks(b, ticketId) {
+    var t = ticketId ? "ticket=" + encodeURIComponent(ticketId) : "";
+    var q = function (extra) { var x = [t, extra].filter(Boolean).join("&"); return x ? "?" + x : ""; };
+    return '<div class="row no-print" style="justify-content:flex-start;flex-wrap:wrap">' +
+      '<a class="btn small" href="#/library/diagnose' + q() + '">Guided diagnosis</a>' +
+      '<a class="btn ghost small" href="#/library/codes' + q(b && b.drive_system ? "sys=" + encodeURIComponent(b.drive_system) : "") + '">Error codes' + (b && b.drive_system ? " (" + esc(driveName(b.drive_system)) + ")" : "") + "</a>" +
+      '<a class="btn ghost small" href="#/library/recalls' + q(b && b.brand ? "s=" + encodeURIComponent(b.brand) : "") + '">Recall check' + (b && b.brand ? " (" + esc(b.brand) + ")" : "") + "</a>" +
+      (ticketId ? '<button class="btn ghost small" type="button" data-action="libchecklist" data-ticket="' + esc(ticketId) + '" data-kind="' + (b && b.vehicle_type === "escooter" ? "escooter" : "ebike") + '">Add ' + (b && b.vehicle_type === "escooter" ? "scooter" : "e-bike") + " checklist to findings</button>" : "") +
+      '<a class="btn ghost small" href="#/library' + q() + '">Tech library</a></div>';
   }
 
   function vLabel(id) {
@@ -742,6 +763,7 @@
             if (S.payPolls <= 15) setTimeout(function () { if (route().name === "settings") refresh().catch(function () {}); }, 3000);
           } else S.payPolls = 0;
           break;
+        case "library": body = window.ERXLib ? window.ERXLib.view(r) : '<div class="card banner err">The Tech library didn\'t load. Reload the page.</div>'; break;
         case "admin":
           setMain(r.name, '<div class="loading">Loading…</div>');
           await loadAdmin(); if (seq !== renderSeq) return;
@@ -892,6 +914,19 @@
     }
     var k = a.getAttribute("data-action"), id = a.getAttribute("data-id");
     switch (k) {
+      case "libnote": return act(async function () {
+        await run(sb.from("ticket_activity_log").insert({ shop_id: S.shop.id, ticket_id: a.getAttribute("data-ticket"), actor_id: S.user.id, action: "note", detail: { text: a.getAttribute("data-text").slice(0, 1000) } }));
+        a.disabled = true; a.textContent = "Added ✓";
+      }, "Added to the ticket's activity.");
+      case "libchecklist": return act(async function () {
+        var tid = a.getAttribute("data-ticket");
+        var cur = await run(sb.from("ticket_inspections").select("findings").eq("ticket_id", tid));
+        var old = cur[0] ? cur[0].findings : "";
+        var field = document.getElementById("in-f");
+        if (field && route().name === "ticket" && route().id === tid) old = field.value;
+        await rpc("save_inspection", { p_ticket: tid, p_findings: (old ? old.replace(/\s+$/, "") + "\n\n" : "") + window.ERXLib.checklistText(a.getAttribute("data-kind")) });
+        location.hash = "#/ticket/" + tid; await render();
+      }, "Checklist added to inspection findings.");
       case "signup": return act(async function () {
         var f = a.form; if (!f.reportValidity()) return;
         var r = await sb.auth.signUp({ email: val(f, "email"), password: f.elements.password.value, options: { emailRedirectTo: location.origin + location.pathname } });
@@ -1022,6 +1057,11 @@
       case "createshop": return act(async function () { var s = await rpc("create_shop_workspace", { shop_name: val(f, "name") }); await loadMemberships(); await useShop(s); location.hash = "#/dashboard"; await render(); }, "Shop created.");
       case "joinshop": return act(async function () { var s = await rpc("join_shop_with_code", { p_code: val(f, "code").toUpperCase() }); await loadMemberships(); await useShop(s); location.hash = "#/dashboard"; await render(); }, "You joined the shop.");
       case "search": { var q = val(f, "q"); return go("#/queue" + (q ? "?q=" + encodeURIComponent(q) : "")); }
+      case "libsearch": case "libcodes": case "librecalls": {
+        var base = { libsearch: "#/library", libcodes: "#/library/codes", librecalls: "#/library/recalls" }[k];
+        var parts = []; Array.prototype.forEach.call(f.elements, function (el) { if (el.name && el.value) parts.push(encodeURIComponent(el.name) + "=" + encodeURIComponent(el.value.trim())); });
+        return go(base + (parts.length ? "?" + parts.join("&") : ""));
+      }
       case "queuefilter": case "custfilter": case "bikefilter": case "invfilter": return applyFilter(f);
       case "newticket": return act(async function () {
         var bike = bikeById(val(f, "bike_id")); if (!bike) throw new Error("Choose a bike.");
@@ -1078,7 +1118,8 @@
         var odo = val(f, "odometer");
         var row = { customer_id: val(f, "customer_id"), brand: brand || null, model: model || null, name: [brand, model].filter(Boolean).join(" "),
           model_year: val(f, "model_year") || null, bike_type: val(f, "bike_type") || null, serial_number: val(f, "serial_number") || null,
-          odometer: odo === "" ? null : num(odo, "Odometer"), odometer_unit: val(f, "odometer_unit") };
+          odometer: odo === "" ? null : num(odo, "Odometer"), odometer_unit: val(f, "odometer_unit"),
+          vehicle_type: val(f, "vehicle_type") || "ebike", drive_system: val(f, "drive_system") || null };
         if (k === "editbike") {
           row.notes = val(f, "notes") || null;
           var pc = val(f, "passport_code").toUpperCase(); if (pc) row.passport_code = pc;
