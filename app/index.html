@@ -156,19 +156,53 @@ td.num,th.num{text-align:right;white-space:nowrap}
       '<p class="small muted">If this keeps happening, send a screenshot of this screen to eRideID support.</p></div></div>';
   }
   window.addEventListener("error", function (e) {
-    errs.push((e.message || "Script error") + (e.filename ? " (" + e.filename.split("/").pop() + ":" + e.lineno + ")" : ""));
-    if (e.target && e.target.tagName === "SCRIPT") errs.push("Couldn't load " + (e.target.src || "a script").split("/").pop());
+    var el = e.target;
+    if (el && el.tagName === "SCRIPT") {
+      errs.push("Couldn't load " + (el.src || "a script").split("/").pop().split("?")[0] + (el.getAttribute("data-has-backup") ? " (trying backup)" : ""));
+      return; // the loader below tries the next copy, or explains what was blocked
+    } else {
+      errs.push((e.message || "Script error") + (e.filename ? " (" + e.filename.split("/").pop().split("?")[0] + ":" + e.lineno + ")" : ""));
+    }
     setTimeout(function () { show("Something stopped the app from loading."); }, 300);
   }, true);
   window.addEventListener("unhandledrejection", function (e) { errs.push(String((e.reason && e.reason.message) || e.reason)); });
-  setTimeout(function () { show("It's taking too long to load. Check the internet connection, then try again."); }, 12000);
+  setTimeout(function () { show("It's taking too long to load. Check the internet connection, then try again."); }, 20000);
   window.__ebpShowStartError = show;
 })();
 </script>
-<script src="vendor/supabase-2.120.0.js"></script>
-<script src="vendor/qrcode-generator-1.4.4.js"></script>
-<script src="config.js"></script>
-<script src="logic.js"></script>
-<script src="app.js"></script>
+<script>
+/* Load the app's scripts in order. Each one has backups, because some phone
+   content blockers and filtered networks block certain library files. */
+(function () {
+  var V = "20261130b";
+  var list = [
+    { name: "database library", urls: ["vendor/erx-core-2120.js?v=" + V, "vendor/erx-core-2120.js?retry=" + Date.now(),
+      "https://unpkg.com/@supabase/supabase-js@2.120.0/dist/umd/supabase.js",
+      "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"], ok: function () { return !!(window.supabase && window.supabase.createClient); } },
+    { name: "QR library", urls: ["vendor/erx-qr-144.js?v=" + V, "https://unpkg.com/qrcode-generator@1.4.4/qrcode.js"], ok: function () { return typeof window.qrcode === "function"; } },
+    { name: "settings", urls: ["config.js?v=" + V] },
+    { name: "rules", urls: ["logic.js?v=" + V] },
+    { name: "app", urls: ["app.js?v=" + V] }
+  ];
+  function load(i, j) {
+    if (i >= list.length) return;
+    var item = list[i], url = item.urls[j];
+    var s = document.createElement("script");
+    s.src = url; s.async = false;
+    var more = j + 1 < item.urls.length;
+    if (more) s.setAttribute("data-has-backup", "1");
+    s.onload = function () {
+      if (item.ok && !item.ok() && more) return load(i, j + 1);
+      load(i + 1, 0);
+    };
+    s.onerror = function () {
+      if (more) return load(i, j + 1);
+      if (window.__ebpShowStartError) window.__ebpShowStartError("Couldn't download the " + item.name + ". If you use a content blocker, VPN or filtered Wi-Fi, allow erideid.com and supabase.co, then try again.");
+    };
+    document.body.appendChild(s);
+  }
+  load(0, 0);
+})();
+</script>
 </body>
 </html>

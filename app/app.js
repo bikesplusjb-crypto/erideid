@@ -654,7 +654,7 @@
   /* ---------------- camera scanner (phone, tablet or webcam) ---------------- */
   // Uses the browser's built-in QR reader where it exists (Chrome on Android);
   // otherwise loads jsQR (iPhone/iPad Safari, desktop). Needs HTTPS + camera permission.
-  var JSQR_URL = "vendor/jsqr-1.4.0.js";
+  var JSQR_URL = "vendor/erx-scan-140.js";
   var cam = null;
   function loadScript(src) {
     return new Promise(function (res, rej) {
