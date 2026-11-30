@@ -2493,7 +2493,13 @@ var qrcode = function() {
 // NEVER paste the service_role key, a "secret" key (sb_secret_...) or the database password here.
 window.EBIKEBUY_CONFIG = {
   SUPABASE_URL: "https://yiodudlwihtaogvfrlvh.supabase.co",
-  SUPABASE_ANON_KEY: "sb_publishable_epVX9fJfWW4vfmsOwgpsiw_ghVD9UHo"
+  SUPABASE_ANON_KEY: "sb_publishable_epVX9fJfWW4vfmsOwgpsiw_ghVD9UHo",
+  // Stripe Payment Links (public URLs from Stripe → Payment Links). After paying, Stripe should
+  // send customers to https://erideid.com/app/#/settings?paid=1
+  PAYMENT_LINK_MONTHLY: "YOUR-STRIPE-MONTHLY-PAYMENT-LINK",
+  PAYMENT_LINK_YEARLY: "YOUR-STRIPE-YEARLY-PAYMENT-LINK",
+  // Stripe customer portal login link (Stripe → Settings → Billing → Customer portal)
+  BILLING_PORTAL_URL: "YOUR-STRIPE-CUSTOMER-PORTAL-LINK"
 };
 
 </script>
@@ -12852,6 +12858,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     if (/JWT expired|invalid JWT|not authenticated/i.test(m)) return "Your sign-in expired. Please sign in again.";
     if (/duplicate key.*inventory_items_shop_sku/i.test(m)) return "Another stock item already uses that SKU.";
     if (/duplicate key.*passport_code/i.test(m)) return "Another bike already has that passport code.";
+    if (/READ_ONLY_SHOP/.test(m)) return "This shop is read-only right now: its free trial has ended or its subscription isn't active. Go to Settings → Billing to subscribe. You can still view and export everything.";
     if (/row-level security|permission denied/i.test(m)) return "You don't have access to do that in this shop.";
     return m;
   }
@@ -12926,6 +12933,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     S.customers = r[0]; S.bikes = r[1]; S.tickets = r[2]; S.items = r[3];
     var shop = await run(sb.from("shops").select("*").eq("id", S.shop.id));
     if (shop[0]) S.shop = shop[0];
+    try { var b = await rpc("shop_billing", { p_shop: S.shop.id }); S.billing = (b && b[0]) || null; } catch (e) { S.billing = null; }
+    try { S.isAdmin = !!(await rpc("is_platform_admin")); } catch (e) { S.isAdmin = false; }
     S.loaded = true;
   }
 
@@ -12966,7 +12975,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var r = route();
     var searchVal = r.name === "queue" ? (r.q.q || "") : "";
     return '<div class="app"><aside class="side"><a class="brand" href="#/dashboard"><span class="dot">e</span><span><b>eRideID</b><small>SHOP</small></span></a>' +
-      '<nav aria-label="Main">' + NAV.map(function (n) { return '<a href="#/' + n[0] + '"' + (section === n[0] ? ' aria-current="page"' : "") + ">" + n[1] + "</a>"; }).join("") + "</nav>" +
+      '<nav aria-label="Main">' + NAV.concat(S.isAdmin ? [["admin", "Admin"]] : []).map(function (n) { return '<a href="#/' + n[0] + '"' + (section === n[0] ? ' aria-current="page"' : "") + ">" + n[1] + "</a>"; }).join("") + "</nav>" +
       '<div class="shopname">' + esc(S.shop.name) + "<br>" + esc(L.ROLES[S.role] || S.role) + "</div></aside>" +
       '<div><div class="top no-print"><form data-form="search" class="search" role="search"><label class="hidden" for="q">Search tickets</label>' +
       '<input id="q" name="q" type="search" placeholder="Search ticket #, customer, phone, bike, serial…  (press /)" value="' + esc(searchVal) + '"></form>' +
@@ -12974,7 +12983,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       '<label class="hidden" for="scan">Scan</label><input id="scan" class="scan" placeholder="▣ USB scanner (F2)" autocomplete="off" spellcheck="false" aria-describedby="scanhelp">' +
       '<span id="scanhelp" class="hidden">Click here, then scan a bike passport QR code, a ticket number or a serial number.</span></div>' +
       '<main class="content" id="main">' +
-      (S.shop.is_demo ? '<div class="banner demo"><b>DEMO SHOP.</b> Practice data only. Switch to your real shop in Settings.</div>' : "") +
+      billingBanner() +
       scanResult() + body + "</main></div></div>";
   }
 
@@ -13371,10 +13380,114 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     try { SET.members = await rpc("list_shop_members", { p_shop: S.shop.id }); } catch (e) { SET.err = friendly(e); }
     if (S.role === "owner") { try { SET.code = await rpc("get_join_code", { p_shop: S.shop.id }); } catch (e) {} }
   }
+  /* ---------------- billing ---------------- */
+  var PRICE = { month: 39, year: 390 };
+  function daysLeft(ts) { return Math.max(0, Math.ceil((new Date(ts) - Date.now()) / 86400000)); }
+  function payLink(kind) {
+    var base = kind === "year" ? cfg.PAYMENT_LINK_YEARLY : cfg.PAYMENT_LINK_MONTHLY;
+    if (!base || /YOUR-/.test(base)) return "";
+    return base + (base.indexOf("?") === -1 ? "?" : "&") + "client_reference_id=" + encodeURIComponent(S.shop.id) + "&prefilled_email=" + encodeURIComponent(S.user.email || "");
+  }
+  function portalLink() {
+    var base = cfg.BILLING_PORTAL_URL; if (!base || /YOUR-/.test(base)) return "";
+    return base + (base.indexOf("?") === -1 ? "?" : "&") + "prefilled_email=" + encodeURIComponent(S.user.email || "");
+  }
+  function billingBanner() {
+    var b = S.billing;
+    if (S.shop.is_demo) {
+      var dl = b && b.demo_ends_at ? daysLeft(b.demo_ends_at) : null;
+      return '<div class="banner demo"><b>DEMO SHOP.</b> Practice data only' + (b && !b.writable ? ": this demo has expired and is now read-only." : dl != null ? ", editable for " + dl + " more day" + (dl === 1 ? "" : "s") + "." : ".") +
+        ' Switch to your real shop in <a href="#/settings">Settings</a>.</div>';
+    }
+    if (!b) return "";
+    if (b.plan_status === "suspended") return '<div class="banner err" role="alert"><b>This shop is suspended.</b> Records are read-only. Contact eRideID to restore access.</div>';
+    if (!b.writable) return '<div class="banner err" role="alert"><b>Read-only.</b> ' + (b.plan_status === "trial" ? "Your free trial has ended." : "Your subscription isn't active.") +
+      ' You can still view, print and export everything. <a class="btn small" href="#/settings">Subscribe to keep working</a></div>';
+    if (b.plan_status === "past_due") return '<div class="banner demo" role="alert"><b>Payment problem.</b> Your last payment didn\'t go through. ' +
+      (portalLink() ? '<a class="btn small" href="' + esc(portalLink()) + '" target="_blank" rel="noopener">Update card</a>' : 'Update your card in <a href="#/settings">Settings → Billing</a>.') + "</div>";
+    if (b.plan_status === "trial") { var d = daysLeft(b.trial_ends_at); return '<div class="banner pilot"><b>Free trial: ' + d + " day" + (d === 1 ? "" : "s") + ' left.</b> $39/month or $390/year after that. <a href="#/settings">Subscribe</a></div>'; }
+    return "";
+  }
+  function billingCard() {
+    var b = S.billing; if (!b || S.shop.is_demo) return "";
+    var owner = S.role === "owner";
+    var st = { trial: "Free trial", active: "Active", past_due: "Payment problem", canceled: "Canceled", suspended: "Suspended", comped: "Free (complimentary)" }[b.plan_status] || b.plan_status;
+    var lines = "<div>Status</div><div><b>" + esc(st) + "</b>" + (b.writable ? "" : ' <span class="pill s-cancelled">read-only</span>') + "</div>";
+    if (b.plan_status === "trial") lines += "<div>Trial ends</div><div>" + day(b.trial_ends_at) + " (" + daysLeft(b.trial_ends_at) + " days)</div>";
+    if (b.plan_interval) lines += "<div>Plan</div><div>" + (b.plan_interval === "year" ? "$390 / year" : "$39 / month") + "</div>";
+    if (b.current_period_end && b.plan_status !== "canceled") lines += "<div>Renews</div><div>" + day(b.current_period_end) + "</div>";
+    var html = '<div class="card" id="billing"><h2>Billing</h2><div class="kv">' + lines + "</div>";
+    if (b.plan_status === "comped") return html + '<p class="small muted">This shop is free. Nothing to pay.</p></div>';
+    var showBuy = !b.has_subscription || b.plan_status === "canceled";
+    if (showBuy) {
+      if (!owner) html += '<p class="small muted" style="margin-top:12px">Ask the shop owner to subscribe in Settings → Billing.</p>';
+      else if (!payLink("month")) html += '<p class="banner err small" style="margin-top:12px">Online payment isn\'t switched on yet. Contact eRideID to subscribe.</p>';
+      else html += '<p style="margin-top:12px"><a class="btn lime" href="' + esc(payLink("month")) + '">Subscribe: $39 / month</a> ' +
+        (payLink("year") ? '<a class="btn" href="' + esc(payLink("year")) + '">$390 / year (2 months free)</a>' : "") + "</p>" +
+        '<p class="small muted">Secure checkout by Stripe. Your shop unlocks as soon as payment goes through. Cancel any time.</p>';
+    } else if (owner && portalLink()) {
+      html += '<p style="margin-top:12px"><a class="btn ghost" href="' + esc(portalLink()) + '" target="_blank" rel="noopener">Manage billing (card, invoices, cancel)</a></p>' +
+        '<p class="small muted">Opens Stripe. Sign in with the email you paid with.</p>';
+    }
+    return html + "</div>";
+  }
+
+  /* ---------------- admin (software owner only) ---------------- */
+  var ADM = null;
+  async function loadAdmin() {
+    ADM = { shops: [], reqs: [], err: null };
+    try { ADM.shops = await rpc("admin_overview"); ADM.reqs = await rpc("admin_access_requests"); } catch (e) { ADM.err = friendly(e); }
+  }
+  function vAdmin(q) {
+    if (!S.isAdmin) return notFound();
+    if (ADM && ADM.err) return '<div class="card banner err">' + esc(ADM.err) + "</div>";
+    var showDemo = q.demo === "1";
+    var real = ADM.shops.filter(function (x) { return !x.is_demo; });
+    var list = ADM.shops.filter(function (x) { return showDemo || !x.is_demo; });
+    var paying = real.filter(function (x) { return x.plan_status === "active" || x.plan_status === "past_due"; });
+    var mrr = paying.reduce(function (sum, x) { return sum + (x.plan_interval === "year" ? PRICE.year / 12 : PRICE.month); }, 0);
+    var trials = real.filter(function (x) { return x.plan_status === "trial" && x.writable; }).length;
+    var locked = real.filter(function (x) { return !x.writable; }).length;
+    var newReqs = ADM.reqs.filter(function (x) { return x.status === "new"; }).length;
+    var STATUS = { trial: "Trial", active: "Active (paying)", past_due: "Payment problem", canceled: "Canceled", suspended: "Suspended", comped: "Free (comped)" };
+    return '<div class="row" style="margin-bottom:12px"><h1>Admin</h1><span class="small muted">Only you can see this page.</span></div>' +
+      '<div class="stats"><div class="stat"><span class="muted small">Paying shops</span><b>' + paying.length + '</b></div>' +
+      '<div class="stat"><span class="muted small">Monthly revenue (est.)</span><b>$' + Math.round(mrr).toLocaleString() + '</b></div>' +
+      '<div class="stat"><span class="muted small">On free trial</span><b>' + trials + '</b></div>' +
+      '<div class="stat' + (locked ? " alert" : "") + '"><span class="muted small">Read-only (not paying)</span><b>' + locked + '</b></div>' +
+      '<div class="stat"><span class="muted small">Shops total</span><b>' + real.length + '</b></div>' +
+      '<a class="stat' + (newReqs ? " alert" : "") + '" href="#requests"><span class="muted small">New access requests</span><b>' + newReqs + "</b></a></div>" +
+      '<div class="card"><div class="row"><h2>Shops</h2><label class="inline"><input type="checkbox" data-action-change="admindemo"' + (showDemo ? " checked" : "") + "> Show demo shops</label></div>" +
+      (list.length ? '<div class="tablewrap"><table><thead><tr><th>Shop</th><th>Owner</th><th>Status</th><th>Trial ends / renews</th><th class=num>Staff</th><th class=num>Customers</th><th class=num>Tickets (open)</th><th>Last activity</th><th>Joined</th><th>Change</th></tr></thead><tbody>' +
+        list.map(function (x) {
+          var dates = x.plan_status === "trial" ? day(x.trial_ends_at) + " (" + daysLeft(x.trial_ends_at) + "d)" : x.current_period_end ? day(x.current_period_end) + (x.plan_interval ? " · " + x.plan_interval + "ly" : "") : x.plan_interval ? x.plan_interval + "ly" : "—";
+          return "<tr><td><b>" + esc(x.name) + "</b>" + (x.is_demo ? ' <span class="pill e-draft">demo</span>' : "") + (x.has_subscription ? ' <span class="pill e-approved">Stripe</span>' : "") + "</td><td>" +
+            (x.owner_email ? '<a href="mailto:' + esc(x.owner_email) + '">' + esc(x.owner_email) + "</a>" : "—") + "</td><td>" +
+            '<span class="pill ' + (x.writable ? (x.plan_status === "trial" ? "e-pending" : "e-approved") : "s-cancelled") + '">' + esc(STATUS[x.plan_status] || x.plan_status) + "</span>" + (x.writable ? "" : ' <span class="small muted">read-only</span>') +
+            "</td><td class=small>" + dates + '</td><td class="num">' + x.staff + '</td><td class="num">' + x.customers + '</td><td class="num">' + x.tickets + " (" + x.open_tickets + ")</td><td class=small>" + (x.last_activity ? day(x.last_activity) : "—") + "</td><td class=small>" + day(x.created_at) + "</td>" +
+            '<td><select aria-label="Change status for ' + esc(x.name) + '" data-action-change="adminstatus" data-shop="' + x.shop_id + '"><option value="">Change…</option>' +
+            '<option value="extend14">Extend trial +14 days</option><option value="comped">Make free (comped)</option><option value="suspended">Suspend (read-only)</option><option value="active">Mark active (paid outside Stripe)</option><option value="canceled">Mark canceled</option></select></td></tr>';
+        }).join("") + "</tbody></table></div>" : '<div class="empty">No shops yet.</div>') +
+      '<p class="small muted">Paying status updates automatically from Stripe. Use "Change" for exceptions: extending a trial, giving a shop free access, or suspending one. Admins can\'t open other shops\' customer records.</p></div>' +
+      '<div class="card" id="requests"><h2>Access requests from erideid.com</h2>' +
+      (ADM.reqs.length ? '<div class="tablewrap"><table><thead><tr><th>Date</th><th>Shop</th><th>Contact</th><th>City</th><th>Repairs/wk</th><th>Message</th><th>Status</th></tr></thead><tbody>' +
+        ADM.reqs.map(function (q2) {
+          return "<tr><td class=small>" + day(q2.created_at) + "</td><td><b>" + esc(q2.shop_name) + "</b></td><td>" + esc(q2.contact_name || "") + '<br><a href="mailto:' + esc(q2.email) + '">' + esc(q2.email) + "</a>" + (q2.phone ? "<br>" + esc(q2.phone) : "") +
+            "</td><td>" + esc(q2.city || "") + "</td><td>" + esc(q2.weekly_repairs || "") + '</td><td class="small">' + esc(q2.message || "") + "</td>" +
+            '<td><select aria-label="Request status" data-action-change="reqstatus" data-id="' + q2.id + '">' + ["new", "contacted", "onboarded", "declined"].map(function (o) { return '<option value="' + o + '"' + (o === q2.status ? " selected" : "") + ">" + o[0].toUpperCase() + o.slice(1) + "</option>"; }).join("") + "</select></td></tr>";
+        }).join("") + "</tbody></table></div>" : '<div class="empty">No requests yet.</div>') + "</div>";
+  }
+
+  function paidNotice() {
+    if (route().q.paid !== "1") return "";
+    var b = S.billing;
+    if (b && (b.plan_status === "active" || b.plan_status === "past_due") && b.writable) return '<div class="banner pilot" role="status"><b>Thank you! Your subscription is active.</b></div>';
+    return '<div class="banner pilot" role="status"><b>Payment received.</b> Unlocking your shop, which usually takes a few seconds… <button class="btn ghost small" data-action="refreshnow">Check now</button></div>';
+  }
   function vSettings() {
     var owner = S.role === "owner", canEdit = owner || S.role === "manager";
     var others = S.memberships.filter(function (m) { return m.shop.id !== S.shop.id; });
-    return '<h1 style="margin-bottom:12px">Settings</h1><div class="grid2"><div class="card"><h2>Shop</h2><form data-form="shopsettings"><label for="ss-n">Shop name</label><input id="ss-n" name="name" maxlength="120" value="' + esc(S.shop.name) + '"' + (canEdit ? "" : " disabled") + ">" +
+    return '<h1 style="margin-bottom:12px">Settings</h1>' + paidNotice() + billingCard() + '<div class="grid2"><div class="card"><h2>Shop</h2><form data-form="shopsettings"><label for="ss-n">Shop name</label><input id="ss-n" name="name" maxlength="120" value="' + esc(S.shop.name) + '"' + (canEdit ? "" : " disabled") + ">" +
       '<label for="ss-t">Default sales tax %</label><input id="ss-t" name="pct" inputmode="decimal" value="' + esc(L.rateToPercent(S.shop.default_tax_rate)) + '"' + (canEdit ? "" : " disabled") + ">" +
       '<p class="small muted">New estimates start with this rate. Check with your accountant which lines are taxable; each estimate line has a Taxable box.</p>' +
       (canEdit ? '<button class="btn" type="submit">Save</button>' : '<p class="small muted">Only the owner or a manager can change these.</p>') + "</form></div>" +
@@ -13435,7 +13548,17 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         case "settings":
           setMain(r.name, '<div class="loading">Loading…</div>');
           await loadSettings(); if (seq !== renderSeq) return;
-          body = vSettings(); break;
+          body = vSettings();
+          // Just back from Stripe checkout: re-check every 3 s (up to ~45 s) until the webhook unlocks the shop.
+          if (r.q.paid === "1" && !(S.billing && (S.billing.plan_status === "active" || S.billing.plan_status === "past_due"))) {
+            S.payPolls = (S.payPolls || 0) + 1;
+            if (S.payPolls <= 15) setTimeout(function () { if (route().name === "settings") refresh().catch(function () {}); }, 3000);
+          } else S.payPolls = 0;
+          break;
+        case "admin":
+          setMain(r.name, '<div class="loading">Loading…</div>');
+          await loadAdmin(); if (seq !== renderSeq) return;
+          body = vAdmin(r.q); break;
         default: body = vDashboard();
       }
     } catch (e) { body = '<div class="card banner err">' + esc(friendly(e)) + ' <button class="btn" data-action="retry">Try again</button></div>'; }
@@ -13651,6 +13774,14 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       return;
     }
     if (k === "linekind") { el.form.elements.taxable.checked = el.value !== "labor"; if (el.value !== "part") el.form.elements.inventory_item_id.value = ""; return; }
+    if (k === "admindemo") { history.replaceState(null, "", "#/admin" + (el.checked ? "?demo=1" : "")); return render(); }
+    if (k === "adminstatus" && el.value) {
+      var v = el.value, shopId = el.getAttribute("data-shop");
+      var label = { extend14: "extend this shop's trial by 14 days", comped: "make this shop free", suspended: "suspend this shop (it becomes read-only)", active: "mark this shop active without Stripe", canceled: "mark this shop canceled (read-only)" }[v];
+      if (!confirm("Are you sure you want to " + label + "?")) { el.value = ""; return; }
+      return act(async function () { await rpc("admin_set_shop", { p_shop: shopId, p_status: v === "extend14" ? null : v, p_extend_trial_days: v === "extend14" ? 14 : null }); await render(); }, "Shop updated.");
+    }
+    if (k === "reqstatus") { return act(async function () { await rpc("admin_set_request_status", { p_id: el.getAttribute("data-id"), p_status: el.value }); }, "Saved."); }
     if (k === "switchshop" && el.value) { return act(async function () { await useShop(el.value); location.hash = "#/dashboard"; await render(); }); }
     if (k === "role") { return act(async function () { await rpc("set_member_role", { p_shop: S.shop.id, p_user: el.getAttribute("data-user"), p_role: el.value }); await render(); }, "Role updated."); }
   });
