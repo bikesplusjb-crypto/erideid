@@ -150,7 +150,8 @@
       '<div class="shopname">' + esc(S.shop.name) + "<br>" + esc(L.ROLES[S.role] || S.role) + "</div></aside>" +
       '<div><div class="top no-print"><form data-form="search" class="search" role="search"><label class="hidden" for="q">Search tickets</label>' +
       '<input id="q" name="q" type="search" placeholder="Search ticket #, customer, phone, bike, serial…  (press /)" value="' + esc(searchVal) + '"></form>' +
-      '<label class="hidden" for="scan">Scan</label><input id="scan" class="scan" placeholder="▣ Scan QR here (F2)" autocomplete="off" spellcheck="false" aria-describedby="scanhelp">' +
+      '<button class="btn lime camscan" type="button" data-action="camera" aria-label="Scan a QR code with the camera">📷 Scan</button>' +
+      '<label class="hidden" for="scan">Scan</label><input id="scan" class="scan" placeholder="▣ USB scanner (F2)" autocomplete="off" spellcheck="false" aria-describedby="scanhelp">' +
       '<span id="scanhelp" class="hidden">Click here, then scan a bike passport QR code, a ticket number or a serial number.</span></div>' +
       '<main class="content" id="main">' +
       (S.shop.is_demo ? '<div class="banner demo"><b>DEMO SHOP.</b> Practice data only. Switch to your real shop in Settings.</div>' : "") +
@@ -179,14 +180,28 @@
     var safety = open.filter(function (t) { return t.safety_flag; }).length;
     var low = S.items.filter(L.isLowStock);
     var recent = S.tickets.slice().sort(function (a, b) { return a.updated_at < b.updated_at ? 1 : -1; }).slice(0, 8);
-    return '<div class="row" style="margin-bottom:12px"><h1>Dashboard</h1><a class="btn lime" href="#/newticket">+ New ticket</a></div>' +
+    return '<div class="row" style="margin-bottom:12px"><h1>Dashboard</h1><span><button class="btn" type="button" data-action="camera">📷 Scan a bike</button><a class="btn lime" href="#/newticket">+ New ticket</a></span></div>' +
       '<div class="stats"><a class="stat" href="#/queue"><span class="muted small">Open tickets</span><b>' + open.length + "</b></a>" +
       '<a class="stat' + (safety ? " alert" : "") + '" href="#/queue?safety=1"><span class="muted small">Safety flagged</span><b>' + safety + "</b></a>" +
       L.OPEN.map(function (s) { return '<a class="stat" href="#/queue?status=' + s + '"><span class="muted small">' + esc(L.statusLabel(s)) + "</span><b>" + (counts[s] || 0) + "</b></a>"; }).join("") + "</div>" +
-      '<div class="grid2"><div class="card"><h2>Recently updated</h2>' + ticketTable(recent) + '</div><div class="card"><h2>Low stock</h2>' +
+      '<div class="stats"><a class="stat" href="#/customers"><span class="muted small">Customers</span><b>' + S.customers.filter(function (c) { return !c.archived_at; }).length + '</b></a>' +
+      '<a class="stat" href="#/bikes"><span class="muted small">Bikes</span><b>' + S.bikes.filter(function (x) { return !x.archived_at; }).length + '</b></a>' +
+      '<a class="stat" href="#/inventory"><span class="muted small">Stock items</span><b>' + S.items.filter(function (x) { return !x.archived_at; }).length + '</b></a>' +
+      '<a class="stat" href="#/queue?status=completed"><span class="muted small">Completed tickets</span><b>' + S.tickets.filter(function (t) { return t.status === "completed"; }).length + "</b></a></div>" +
+      '<div class="grid2"><div class="card"><h2>Recently updated tickets</h2>' + ticketTable(recent) + '</div><div class="card"><h2>Recently added</h2>' + recentAdded() + "</div></div>" +
+      '<div class="grid2"><div class="card"><h2>Low stock</h2>' +
       (low.length ? "<table><tr><th>Item</th><th class=num>On hand</th><th class=num>Reorder at</th></tr>" + low.map(function (i) {
         return '<tr class="click" data-href="#/item/' + i.id + '"><td>' + esc(i.name) + '</td><td class="num low">' + qty(i.qty_on_hand) + '</td><td class="num">' + qty(i.low_stock_threshold) + "</td></tr>";
-      }).join("") + "</table>" : '<div class="empty">Nothing is low.</div>') + "</div></div>";
+      }).join("") + "</table>" : '<div class="empty">Nothing is low.</div>') + '</div><div class="card"><h2>Updated</h2><p class="muted small">This page refreshes itself every 30 seconds and when you come back to it, so changes made on another phone or computer show up here. Last refreshed ' +
+      new Date().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", second: "2-digit" }) + '.</p><button class="btn ghost small" data-action="refreshnow">Refresh now</button></div></div>';
+  }
+  function recentAdded() {
+    var list = S.customers.map(function (c) { return { t: c.created_at, html: 'Customer <a href="#/customer/' + c.id + '"><b>' + esc(c.name) + "</b></a>" }; })
+      .concat(S.bikes.map(function (x) { return { t: x.created_at, html: 'Bike <a href="#/bike/' + x.id + '"><b>' + esc(bikeName(x)) + "</b></a> for " + esc(custName(x.customer_id)) }; }))
+      .concat(S.items.map(function (i) { return { t: i.created_at, html: 'Stock <a href="#/item/' + i.id + '"><b>' + esc(i.name) + "</b></a>" }; }))
+      .sort(function (a, b) { return a.t < b.t ? 1 : -1; }).slice(0, 8);
+    if (!list.length) return '<div class="empty">Nothing added yet. Start with <a href="#/customers">Customers</a>.</div>';
+    return '<ul class="activity">' + list.map(function (x) { return "<li>" + x.html + ' <span class="small muted">' + when(x.t) + "</span></li>"; }).join("") + "</ul>";
   }
 
   function ticketTable(list) {
@@ -614,16 +629,96 @@
 
   /* ---------------- scanner ---------------- */
   var scanTimer;
-  function doScan(el) {
-    var v = el.value; el.value = "";
-    if (!v.trim()) return;
+  function handleScanText(v, refocus) {
+    if (!String(v || "").trim()) return;
     S.scan = L.resolveScan(v, S);
     if (S.scan.kind === "ticket") { location.hash = "#/ticket/" + S.scan.ticket.id; }
-    render().then(function () { var s = document.getElementById("scan"); if (s) s.focus(); });
+    render().then(function () { if (refocus) { var s = document.getElementById("scan"); if (s) s.focus(); } });
+  }
+  function doScan(el) { var v = el.value; el.value = ""; handleScanText(v, true); }
+
+  /* ---------------- camera scanner (phone, tablet or webcam) ---------------- */
+  // Uses the browser's built-in QR reader where it exists (Chrome on Android);
+  // otherwise loads jsQR (iPhone/iPad Safari, desktop). Needs HTTPS + camera permission.
+  var JSQR_URL = "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js";
+  var cam = null;
+  function loadScript(src) {
+    return new Promise(function (res, rej) {
+      var sc = document.createElement("script"); sc.src = src; sc.onload = res;
+      sc.onerror = function () { rej(new Error("Couldn't load the scanner. Check the internet connection.")); };
+      document.head.appendChild(sc);
+    });
+  }
+  function closeCamera() {
+    if (!cam) return;
+    cam.alive = false;
+    try { cam.stream && cam.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+    cam.wrap.remove(); cam = null;
+  }
+  async function openCamera() {
+    if (cam) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      return toast("This browser can't use the camera. Open erideid.com/app in Chrome or Safari.", true);
+    }
+    var wrap = document.createElement("div");
+    wrap.className = "camwrap"; wrap.setAttribute("role", "dialog"); wrap.setAttribute("aria-label", "Scan a QR code");
+    wrap.innerHTML = '<div class="cambox"><div class="camview"><video playsinline muted autoplay></video><div class="camframe"></div></div>' +
+      '<p id="camtext">Starting camera…</p><button class="btn ghost" type="button" data-action="closecam">Cancel</button></div>';
+    document.body.appendChild(wrap);
+    cam = { wrap: wrap, alive: true, stream: null };
+    var video = wrap.querySelector("video"), info = wrap.querySelector("#camtext");
+    try {
+      cam.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+    } catch (e) {
+      closeCamera();
+      return toast(/NotAllowed|Permission|denied/i.test((e && (e.name + " " + e.message)) || "")
+        ? "Camera access is blocked. Allow the camera for erideid.com in your browser settings, then try again."
+        : "Couldn't open the camera.", true);
+    }
+    if (!cam) { cam = null; return; }
+    video.srcObject = cam.stream;
+    try { await video.play(); } catch (e) {}
+    var detector = null;
+    if ("BarcodeDetector" in window) {
+      try { var fm = await window.BarcodeDetector.getSupportedFormats(); if (fm.indexOf("qr_code") !== -1) detector = new window.BarcodeDetector({ formats: ["qr_code"] }); } catch (e) {}
+    }
+    if (!detector && !window.jsQR) {
+      try { await loadScript(JSQR_URL); } catch (e) { closeCamera(); return toast(e.message, true); }
+    }
+    if (!cam) return;
+    info.textContent = "Point the camera at the bike's QR label";
+    var canvas = document.createElement("canvas"), ctx = canvas.getContext("2d", { willReadFrequently: true });
+    var fails = 0;
+    async function tick() {
+      if (!cam || !cam.alive) return;
+      var text = null;
+      if (video.readyState >= 2 && video.videoWidth) {
+        if (detector) {
+          try { var codes = await detector.detect(video); if (codes.length) text = codes[0].rawValue; fails = 0; }
+          catch (e) { if (++fails > 5) { detector = null; if (!window.jsQR) { try { await loadScript(JSQR_URL); } catch (x) {} } } }
+        } else if (window.jsQR) {
+          var w = video.videoWidth, h = video.videoHeight, sc = Math.min(1, 720 / Math.max(w, h));
+          canvas.width = Math.round(w * sc); canvas.height = Math.round(h * sc);
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          var img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          var r = window.jsQR(img.data, img.width, img.height, { inversionAttempts: "attemptBoth" });
+          if (r && r.data) text = r.data;
+        }
+      }
+      if (text) {
+        closeCamera();
+        try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) {}
+        handleScanText(text, false);
+        return;
+      }
+      setTimeout(tick, 150);
+    }
+    tick();
   }
   document.addEventListener("keydown", function (e) {
     var el = e.target;
     if (el && el.id === "scan" && (e.key === "Enter" || e.key === "Tab")) { e.preventDefault(); clearTimeout(scanTimer); doScan(el); return; }
+    if (e.key === "Escape" && cam) { closeCamera(); return; }
     if (e.key === "F2") { var s = document.getElementById("scan"); if (s) { e.preventDefault(); s.focus(); } }
     if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test((el && el.tagName) || "")) { var q = document.getElementById("q"); if (q) { e.preventDefault(); q.focus(); } }
   });
@@ -671,6 +766,9 @@
       case "demo": return act(async function () { var s = await rpc("create_demo_shop"); await loadMemberships(); await useShop(s); location.hash = "#/dashboard"; await render(); }, "Demo shop opened.");
       case "retry": S.loaded = false; return render();
       case "clearscan": S.scan = null; return render();
+      case "refreshnow": return act(async function () { await refresh(); }, "Up to date.");
+      case "camera": return openCamera();
+      case "closecam": return closeCamera();
       case "print": return window.print();
       case "status": return act(async function () {
         var to = a.getAttribute("data-status"), note = (document.getElementById("st-note") || {}).value || null;
@@ -904,6 +1002,21 @@
         { label: "Line amount", get: function (i) { return (L.lineCents(i.qty, i.unit_price) / 100).toFixed(2); } }]));
     }
   }
+
+  /* ---------------- keep lists current across devices ---------------- */
+  // Only refreshes list screens (dashboard, queue), never while someone is typing in a form.
+  var refreshing = false;
+  async function autoRefresh() {
+    if (refreshing || busy || document.hidden || cam || !S.user || !S.shop || !S.loaded) return;
+    var r = route(); if (r.name !== "dashboard" && r.name !== "queue") return;
+    var a = document.activeElement;
+    if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && (a.value || (a.id !== "q" && a.id !== "scan"))) return;
+    refreshing = true;
+    try { await reload(); if (route().name === r.name) await render(); } catch (e) {} finally { refreshing = false; }
+  }
+  setInterval(autoRefresh, 30000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) autoRefresh(); });
+  window.addEventListener("focus", autoRefresh);
 
   boot().catch(function (e) { $root.innerHTML = '<div class="auth"><div class="card banner err">' + esc(friendly(e)) + "</div></div>"; });
 })();

@@ -1,5 +1,10 @@
 # Changelog
 
+## Phone scanning + dashboard (2026-11-30)
+- **Scan with camera:** the 📷 Scan button (top bar and dashboard) reads a bike's QR label with a phone, tablet or webcam. It uses the browser's built-in reader where available, otherwise jsQR (pinned 1.4.0). Tested with a simulated camera, phone and desktop layouts: 13/13.
+- **Installable:** add erideid.com/app to the home screen and it opens full screen with the eRideID icon (`app/manifest.webmanifest`, icons).
+- **Dashboard:** customer, bike, stock and completed-ticket counts, plus a "Recently added" list. List screens refresh every 30 s and when you return to the tab or app, so changes from another device appear without reloading.
+
 ## eRideID launch (2026-11-30)
 - Moved out of the EbikeBuy repo into its own brand and repo. The landing page is at `/`, the staff app at `/app/`.
 - Landing page: features, how it works, data and privacy, roadmap (clearly marked planned), FAQ, and a request-access form.

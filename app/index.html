@@ -6,6 +6,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>eRideID — Shop</title>
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0B1B2B">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="eRideID">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
@@ -50,7 +57,7 @@ textarea{min-height:70px;resize:vertical}
 .side .shopname{font-size:12px;color:#A9ADB2;padding:14px 12px 4px;border-top:1px solid #1F3448;margin-top:14px}
 .top{display:flex;gap:10px;align-items:center;padding:12px 18px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap}
 .top .search{flex:1 1 260px;margin:0}
-.top .scan{flex:0 1 230px;margin:0;border:2px dashed var(--lime-dk);background:#F1FFFD}
+.top .scan{flex:0 1 190px;margin:0;border:2px dashed var(--lime-dk);background:#F1FFFD}
 .top input{margin:0}
 .content{padding:18px;max-width:1180px}
 .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;margin:0 0 14px}
@@ -101,6 +108,14 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .label{width:2.4in;border:1px dashed #999;padding:10px;text-align:center;margin:10px 0}
 .label .code{font-family:ui-monospace,Menlo,monospace;font-weight:700;font-size:15px;letter-spacing:.04em}
 .mono{font-family:ui-monospace,Menlo,monospace}
+.camscan{flex:0 0 auto;margin:0}
+.camwrap{position:fixed;inset:0;background:rgba(5,14,24,.92);z-index:60;display:grid;place-items:center;padding:16px}
+.cambox{width:min(520px,100%);text-align:center;color:#fff}
+.camview{position:relative;width:100%;aspect-ratio:3/4;max-height:70vh;background:#000;border-radius:14px;overflow:hidden}
+.camview video{width:100%;height:100%;object-fit:cover;display:block}
+.camframe{position:absolute;inset:18%;border:3px solid var(--lime);border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+.cambox p{margin:14px 0;font-size:16px}
+.cambox .btn.ghost{background:#fff}
 @media(max-width:860px){
   .app{grid-template-columns:minmax(0,1fr)}
   .side{position:static;height:auto;display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:10px}
@@ -108,6 +123,7 @@ td.num,th.num{text-align:right;white-space:nowrap}
   .side .shopname{display:none}.brand{padding:0 8px 0 0}
   .grid2,.grid3{grid-template-columns:1fr}
   .top{position:static}
+  .top .scan{display:none}
 }
 @media print{
   body{background:#fff;font-size:12pt}
