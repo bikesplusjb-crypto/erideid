@@ -73,9 +73,9 @@ console.log("Shop app");
 console.log("Site");
 {
   let bad = 0; const check = (c, m) => { if (!c) { bad++; fail("site: " + m); } };
-  const pages = ["index.html", "privacy.html", "404.html", "app/index.html"];
+  const pages = ["index.html", "privacy.html", "terms.html", "404.html", "app/index.html", "app/manifest.webmanifest", "supabase/functions/stripe-webhook/index.ts"];
   pages.forEach(p => check(fs.existsSync(path.join(ROOT, p)), p + " exists"));
-  ["index.html", "privacy.html"].forEach(p => {
+  ["index.html", "privacy.html", "terms.html"].forEach(p => {
     const t = fs.readFileSync(path.join(ROOT, p), "utf8");
     for (const m of t.matchAll(/(?:href|src)="([^"#:?]+)(?:[#?][^"]*)?"/g)) {
       if (/^(https?:|mailto:|tel:|\/\/)/.test(m[1]) || m[1].startsWith("/")) continue;
@@ -95,6 +95,21 @@ console.log("Site");
   const req = fs.readFileSync(path.join(ROOT, "sql/005_access_requests.sql"), "utf8");
   check(/revoke all on public\.access_requests from anon, authenticated/.test(req) && !/grant select[^;]*access_requests/i.test(req), "visitors can add a request but never read them");
   if (!bad) ok("pages, links, sitemap, robots, request form and its table");
+}
+
+/* ---------- 3. billing ---------- */
+console.log("Billing");
+{
+  let bad = 0; const check = (c, m) => { if (!c) { bad++; fail("billing: " + m); } };
+  const b = fs.readFileSync(path.join(ROOT, "sql/006_billing_admin.sql"), "utf8");
+  ["customers", "bikes", "repair_tickets", "estimate_items", "inventory_movements", "ticket_part_usage"].forEach(t => check(b.includes("'" + t + "'"), "read-only gate covers " + t));
+  check(/revoke insert, update, delete on public\.shops from anon, authenticated/.test(b), "shops can't change their own plan");
+  const cfgTxt = fs.readFileSync(path.join(ROOT, "app/config.js"), "utf8");
+  check(!/sk_(live|test)_|rk_(live|test)_|whsec_/.test(cfgTxt), "no Stripe secret or webhook key in browser config");
+  const landing = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  check(/\$39/.test(landing) && /\$390/.test(landing) && /14-day free trial/i.test(landing), "pricing on the landing page matches the plan ($39 / $390 / 14 days)");
+  try { require("child_process").execFileSync("node", [path.join(ROOT, "tests/webhook.test.mjs")], { stdio: "pipe" }); } catch (e) { bad++; fail("webhook logic tests failed:\n" + String(e.stdout)); }
+  if (!bad) ok("read-only gate, plan protection, no secret keys, pricing copy, Stripe webhook logic");
 }
 
 console.log(failed ? `\n${failed} check(s) failed` : "\nAll checks passed");

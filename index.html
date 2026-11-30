@@ -109,6 +109,16 @@ section{padding:clamp(56px,8vw,96px) 0}
 .road .pill{background:var(--amber-bg);color:var(--amber);margin-bottom:10px}
 .road h3{font-size:18px;margin-bottom:6px}.road p{margin:0;color:var(--ink2);font-size:15px}
 @media(max-width:900px){.roadmap{grid-template-columns:1fr}}
+.prices{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;align-items:stretch}
+.price{border:1px solid var(--line);border-radius:16px;padding:26px;background:#fff;display:flex;flex-direction:column}
+.price.best{border:2px solid var(--teal-dk);box-shadow:0 20px 50px -30px rgba(14,138,126,.5)}
+.price h3{font-size:20px;margin-bottom:4px}.price .amt{font-family:var(--f-head);font-size:44px;font-weight:700;letter-spacing:-.03em;margin:10px 0 0}
+.price .amt small{font-size:16px;color:var(--muted);font-weight:500;letter-spacing:0}
+.price .sub{color:var(--muted);font-size:14.5px;margin:4px 0 16px}
+.price ul{list-style:none;padding:0;margin:0 0 20px;flex:1}.price li{padding:6px 0 6px 26px;position:relative;color:var(--ink2);font-size:15.5px}
+.price li:before{content:"✓";position:absolute;left:0;color:var(--teal-dk);font-weight:700}
+.price .tagline{display:inline-block;background:var(--teal-bg);color:var(--teal-dk);font-size:12px;font-weight:700;border-radius:20px;padding:3px 10px;margin-bottom:8px}
+@media(max-width:900px){.prices{grid-template-columns:1fr}}
 .faq details{border-bottom:1px solid var(--line);padding:16px 0}
 .faq summary{cursor:pointer;font-weight:600;font-size:17px;list-style:none;display:flex;justify-content:space-between;gap:12px}
 .faq summary::-webkit-details-marker{display:none}
@@ -142,10 +152,10 @@ footer .links{display:flex;gap:20px;flex-wrap:wrap}
   <div class="wrap bar">
     <a class="logo" href="./" aria-label="eRideID home"><img src="favicon.svg" alt=""><b>eRide<span>ID</span></b></a>
     <nav class="nav" aria-label="Main">
-      <a href="#features">Features</a><a href="#how">How it works</a><a href="#security">Your data</a><a href="#faq">FAQ</a>
+      <a href="#features">Features</a><a href="#how">How it works</a><a href="#pricing">Pricing</a><a href="#security">Your data</a><a href="#faq">FAQ</a>
     </nav>
     <a class="btn ghost" href="app/">Staff sign in</a>
-    <a class="btn primary" href="#request">Request access</a>
+    <a class="btn primary" href="app/">Start free trial</a>
   </div>
 </header>
 
@@ -157,10 +167,10 @@ footer .links{display:flex;gap:20px;flex-wrap:wrap}
       <h1>Service records that <em>follow the bike.</em></h1>
       <p class="lead">eRideID runs your repair counter: check-in, estimates that lock, customer approvals on record, parts and stock. Every bike gets a QR ID, so its full service history is one scan away.</p>
       <div class="ctas">
-        <a class="btn teal" href="#request">Request early access</a>
-        <a class="btn ghost" href="#how">See how it works</a>
+        <a class="btn teal" href="app/">Start your 14-day free trial</a>
+        <a class="btn ghost" href="#pricing">See pricing</a>
       </div>
-      <p class="note">Works in any browser on the counter computer, a tablet or a phone. Nothing to install.</p>
+      <p class="note">No card needed to start. Works in any browser on the counter computer, a tablet or a phone, and scans bike labels with your phone's camera.</p>
     </div>
     <div class="mock" aria-hidden="true">
       <div class="ticket">
@@ -196,7 +206,7 @@ footer .links{display:flex;gap:20px;flex-wrap:wrap}
 
 <div class="proof"><div class="wrap">
   <span><b>Built inside a working e-bike repair shop</b> on Florida's Treasure Coast</span>
-  <span>Now in pilot</span>
+  <span>14-day free trial</span>
   <span>Any brand, any motor system</span>
 </div></div>
 
@@ -255,7 +265,42 @@ footer .links{display:flex;gap:20px;flex-wrap:wrap}
   </div>
 </section>
 
-<section class="alt">
+<section id="pricing" class="alt">
+  <div class="wrap">
+    <div class="sec-h">
+      <p class="eyebrow">Pricing</p>
+      <h2>One simple price per shop.</h2>
+      <p>Every feature, unlimited staff, unlimited bikes and tickets. Start with 14 days free, no card needed. Bike owners never pay.</p>
+    </div>
+    <div class="prices">
+      <div class="price">
+        <h3>Monthly</h3>
+        <p class="amt">$39<small> / month</small></p>
+        <p class="sub">per shop · cancel any time</p>
+        <ul><li>Everything in eRideID</li><li>Unlimited staff accounts</li><li>Unlimited bikes, tickets and stock</li><li>Phone camera scanning</li><li>Export your data any time</li></ul>
+        <a class="btn primary" href="app/">Start free trial</a>
+      </div>
+      <div class="price best">
+        <span class="tagline">2 months free</span>
+        <h3>Yearly</h3>
+        <p class="amt">$390<small> / year</small></p>
+        <p class="sub">per shop · works out to $32.50 a month</p>
+        <ul><li>Everything in Monthly</li><li>Two months free compared with paying monthly</li><li>One payment a year</li></ul>
+        <a class="btn teal" href="app/">Start free trial</a>
+      </div>
+      <div class="price">
+        <h3>Bike owners</h3>
+        <p class="amt">Free</p>
+        <p class="sub">always</p>
+        <ul><li>Your shop keeps your bike's service record</li><li>The QR ID on your bike is yours</li><li>Owner bike pages are on the roadmap, and free</li></ul>
+        <a class="btn ghost" href="#request">Tell your shop about eRideID</a>
+      </div>
+    </div>
+    <p style="color:var(--muted);font-size:14.5px;margin-top:18px">How the trial works: you get every feature for 14 days. If you don't subscribe, your shop becomes read-only. Nothing is deleted, and you can still view, print and export everything. Subscribe any time to pick up where you left off. Prices in US dollars; sales tax may apply.</p>
+  </div>
+</section>
+
+<section>
   <div class="wrap">
     <div class="callout">
       <h3>Where e-bike service is heading</h3>
@@ -290,7 +335,9 @@ footer .links{display:flex;gap:20px;flex-wrap:wrap}
       <details><summary>Can other shops see my customers?</summary><p>No. Each shop's records are locked to its own staff by the database itself. The only way someone joins your shop is with a join code you create, and you can turn it off at any time.</p></details>
       <details><summary>Can I get my data out?</summary><p>Yes. Customers, bikes, tickets, estimate lines, stock and stock history all export to CSV files that open in Excel or Google Sheets.</p></details>
       <details><summary>Does it text or email my customers?</summary><p>Not yet. Today staff record the customer's decision on the estimate. Approvals by text are on the roadmap.</p></details>
-      <details><summary>How much does it cost?</summary><p>eRideID is in pilot with a small number of shops. Request access and we'll get in touch about early access.</p></details>
+      <details><summary>How much does it cost?</summary><p>$39 a month or $390 a year per shop, with a 14-day free trial and no card needed to start. Unlimited staff. Bike owners never pay.</p></details>
+      <details><summary>What happens when my trial ends?</summary><p>If you haven't subscribed, your shop becomes read-only: nothing is deleted, and you can still view, print and export your records. Subscribe from Settings → Billing and you're back to normal straight away.</p></details>
+      <details><summary>Can I cancel?</summary><p>Yes, any time, from Settings → Billing. You keep access until the end of the period you've paid for, then the shop becomes read-only, so you can still export your data.</p></details>
     </div>
   </div>
 </section>
@@ -298,9 +345,9 @@ footer .links{display:flex;gap:20px;flex-wrap:wrap}
 <section id="request">
   <div class="wrap split">
     <div>
-      <p class="eyebrow">Early access</p>
-      <h2 style="font-size:clamp(30px,4vw,42px)">Bring eRideID to your shop.</h2>
-      <p style="color:var(--ink2);font-size:18px;margin:14px 0 0">We're adding a small number of independent shops to the pilot. Tell us a little about yours and we'll be in touch.</p>
+      <p class="eyebrow">Contact</p>
+      <h2 style="font-size:clamp(30px,4vw,42px)">Questions first? Talk to us.</h2>
+      <p style="color:var(--ink2);font-size:18px;margin:14px 0 0">Want a walkthrough, have several locations, or want to move your records over? Tell us about your shop and we'll be in touch. Or just <a href="app/">start your free trial</a>.</p>
       <p style="color:var(--muted);font-size:15px;margin-top:18px">Already set up? <a href="app/">Staff sign in</a>.</p>
     </div>
     <div class="formcard">
@@ -316,7 +363,7 @@ footer .links{display:flex;gap:20px;flex-wrap:wrap}
           <div class="full"><label for="f-msg">Anything we should know?</label><textarea id="f-msg" name="message" maxlength="2000" placeholder="What you use today, what bugs you about it…"></textarea></div>
           <div class="hp" aria-hidden="true"><label for="f-web">Website</label><input id="f-web" name="website" tabindex="-1" autocomplete="off"></div>
         </div>
-        <button class="btn primary" type="submit" style="margin-top:16px;width:100%">Request access</button>
+        <button class="btn primary" type="submit" style="margin-top:16px;width:100%">Send</button>
         <p class="formmsg" id="formmsg" role="status" aria-live="polite"></p>
         <p style="font-size:13px;color:var(--muted);margin:10px 0 0">We'll only use this to contact you about eRideID. <a href="privacy.html">Privacy</a></p>
       </form>
@@ -328,7 +375,7 @@ footer .links{display:flex;gap:20px;flex-wrap:wrap}
 <footer>
   <div class="wrap">
     <span>© 2026 eRideID</span>
-    <span class="links"><a href="#features">Features</a><a href="#faq">FAQ</a><a href="privacy.html">Privacy</a><a href="app/">Staff sign in</a></span>
+    <span class="links"><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="app/">Staff sign in</a></span>
   </div>
 </footer>
 
@@ -359,7 +406,7 @@ footer .links{display:flex;gap:20px;flex-wrap:wrap}
       form.reset(); show("Thanks! We've got your request and will be in touch soon.", true);
     } catch (err) {
       show("Sorry, that didn't go through. Please check your connection and try again.", false);
-    } finally { btn.disabled = false; btn.textContent = "Request access"; }
+    } finally { btn.disabled = false; btn.textContent = "Send"; }
   });
 })();
 </script>
