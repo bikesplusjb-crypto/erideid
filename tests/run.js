@@ -1,0 +1,98 @@
+/* ==========================================================
+   eRideID checks: run with  node tests/run.js
+   No dependencies. Exits non-zero if anything fails.
+   ========================================================== */
+const fs = require("fs");
+const path = require("path");
+const ROOT = path.join(__dirname, "..");
+let failed = 0;
+const fail = msg => { failed++; console.log("  FAIL  " + msg); };
+const ok = msg => console.log("  ok    " + msg);
+
+/* ---------- 1. app rules ---------- */
+console.log("Shop app");
+{
+  const S = require("../app/logic.js");
+  let sBad = 0; const check = (c, m) => { if (!c) { sBad++; fail("shop: " + m); } };
+  // money: whole cents, same rounding as the database
+  check(S.toCents("24.99") === 2499 && S.toCents("$1,024.5") === 102450 && Number.isNaN(S.toCents("12.345")) && Number.isNaN(S.toCents("abc")), "prices parse to whole cents and reject bad input");
+  check(S.lineCents("1.5", "19.99") === 2999, "1.5 x $19.99 rounds half up to $29.99");
+  check(S.lineCents("3", "0.10") === 30 && S.lineCents("0.33", "3.00") === 99, "line amounts don't drift");
+  const t = S.totals([{ qty: 2, unit_price: "24.99", taxable: true }, { qty: 1, unit_price: "45.00", taxable: false }], "0.065");
+  check(t.subtotal === 9498 && t.taxable === 4998 && t.tax === 325 && t.total === 9823, "estimate 2 x 24.99 + 45 labor at 6.5% = $98.23 (matches 003_rls_tests.sql)");
+  check(S.totals([], "0.07").total === 0, "an empty estimate totals $0.00");
+  check(S.totals([{ qty: 1, unit_price: "0.07", taxable: true }], "0.0700").tax === 0 && S.totals([{ qty: 1, unit_price: "7.15", taxable: true }], "0.0700").tax === 50, "tax rounds to the nearest cent, half up");
+  check(S.percentToRate("6.5") === "0.0650" && S.percentToRate("7") === "0.0700" && S.percentToRate("abc") === null && S.percentToRate("150") === null, "tax percent converts to a rate");
+  check(S.fmt(9823) === "$98.23" && S.fmt(123456789) === "$1,234,567.89" && S.fmt(5) === "$0.05", "money displays correctly");
+  // workflow: logic.js must match the database's allowed moves exactly
+  const sqlText = fs.readFileSync(path.join(ROOT, "sql/002_build28.sql"), "utf8");
+  const block = (sqlText.match(/insert into public\.ticket_status_transitions[\s\S]*?on conflict do nothing;/) || [""])[0];
+  const fromSql = [...block.matchAll(/\('([a-z_]+)','([a-z_]+)'\)/g)].map(m => m[1] + ">" + m[2]).sort();
+  const fromJs = Object.entries(S.TRANSITIONS).flatMap(([f, tos]) => tos.map(x => f + ">" + x)).sort();
+  check(fromSql.length > 10 && JSON.stringify(fromSql) === JSON.stringify(fromJs), "status moves in app/logic.js match the database exactly");
+  check(!S.canMove("checked_in", "completed") && !S.canMove("completed", "in_progress") && S.canMove("ready_pickup", "completed"), "a ticket can't skip ahead or reopen once completed");
+  check(S.STATUSES.every(s => S.TRANSITIONS[s.key]) && Object.keys(S.TRANSITIONS).length === S.STATUSES.length, "every status has a rule");
+  // stock: only not-yet-deducted parts are offered for deduction
+  const usage = [{ id: 1, consumed_at: null }, { id: 2, consumed_at: "2026-11-30T10:00:00Z" }];
+  check(S.pendingDeductions(usage).map(u => u.id).join() === "1" && S.pendingDeductions(S.pendingDeductions(usage).map(u => ({ ...u, consumed_at: "x" }))).length === 0, "already-deducted parts are never offered again");
+  check(/inventory_movements_one_consume_per_usage[\s\S]*where reason = 'consume'/.test(sqlText), "the database blocks a second deduction of the same part");
+  check(S.isLowStock({ qty_on_hand: 2, low_stock_threshold: 3 }) && !S.isLowStock({ qty_on_hand: 5, low_stock_threshold: 3 }) && !S.isLowStock({ qty_on_hand: 0, low_stock_threshold: 0 }), "low-stock rule");
+  // scanner
+  const data = { bikes: [{ id: "b1", passport_code: "EBP-1A2B3C4D5E", serial_number: "SN 77" }], tickets: [{ id: "t1", ticket_number: 12 }] };
+  check(S.resolveScan("EBP-1A2B3C4D5E\r", data).kind === "bike", "a scanned passport code (with Enter) finds the bike");
+  check(S.resolveScan("https://ebikebuy.com/p/ebp-1a2b3c4d5e", data).kind === "bike", "a passport code inside a link still works");
+  check(S.resolveScan("#12", data).kind === "ticket" && S.resolveScan("12", data).kind === "ticket", "ticket numbers resolve");
+  check(S.resolveScan("sn77", data).kind === "bike", "serial numbers resolve, ignoring spaces and case");
+  check(S.resolveScan("EBP-FFFFFFFFFF", data).kind === "none" && S.resolveScan("", data).kind === "none" && S.resolveScan("T-99", data).kind === "none", "unknown scans get a friendly 'not found'");
+  // search
+  const sd = { customers: [{ id: "c1", name: "Pat Rider", phone: "(772) 555-0199" }], bikes: [{ id: "b1", brand: "Lectric", model: "XP 3.0", name: "Lectric XP 3.0", serial_number: "LXP3-99" }],
+    tickets: [{ id: "t1", ticket_number: 7, customer_id: "c1", bike_id: "b1", complaint: "Brakes" }, { id: "t2", ticket_number: 8, customer_id: "x", bike_id: "y", complaint: "Flat" }] };
+  check(["#7", "7", "0199", "pat", "lectric xp", "LXP3"].every(q => S.searchTickets(q, sd).map(x => x.id).join() === "t1"), "search by ticket, phone digits, name, bike and serial");
+  check(S.searchTickets("", sd).length === 2 && S.searchTickets("zzz", sd).length === 0, "empty search shows all, no match shows none");
+  // CSV
+  const csv = S.toCSV([{ a: 'Say "hi", ok', b: "=HYPERLINK(1)" }], [{ label: "A", key: "a" }, { label: "B", key: "b" }]);
+  check(csv === 'A,B\r\n"Say ""hi"", ok",\'=HYPERLINK(1)\r\n', "CSV quotes text and stops formulas running in Excel");
+  // no secrets in the browser files
+  const shopFiles = ["app/index.html", "app/app.js", "app/logic.js", "app/config.js", "index.html"].map(f => [f, fs.readFileSync(path.join(ROOT, f), "utf8")]);
+  shopFiles.forEach(([f, txt]) => {
+    if (/service_role|sb_secret_/i.test(txt.replace(/\/\/.*$/gm, "").replace(/never[^\n]*/gi, ""))) { sBad++; fail(`shop: ${f} mentions a service_role / secret key`); }
+    (txt.match(/eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+/g) || []).forEach(j => {
+      try { if (JSON.parse(Buffer.from(j.split(".")[1], "base64").toString()).role !== "anon") { sBad++; fail(`shop: ${f} contains a key that isn't the public anon key`); } } catch (e) {}
+    });
+  });
+  
+  check(!/\bdelete\s+on\s+public\.(repair_tickets|approval_events|inventory_movements|ticket_activity_log)\s+to\s+authenticated/i.test(sqlText), "tickets, approvals, stock history and activity can't be deleted");
+  if (!sBad) ok("money, status rules, stock guard, scanner, search, CSV and no secret keys");
+}
+
+
+/* ---------- 2. site pages ---------- */
+console.log("Site");
+{
+  let bad = 0; const check = (c, m) => { if (!c) { bad++; fail("site: " + m); } };
+  const pages = ["index.html", "privacy.html", "404.html", "app/index.html"];
+  pages.forEach(p => check(fs.existsSync(path.join(ROOT, p)), p + " exists"));
+  ["index.html", "privacy.html"].forEach(p => {
+    const t = fs.readFileSync(path.join(ROOT, p), "utf8");
+    for (const m of t.matchAll(/(?:href|src)="([^"#:?]+)(?:[#?][^"]*)?"/g)) {
+      if (/^(https?:|mailto:|tel:|\/\/)/.test(m[1]) || m[1].startsWith("/")) continue;
+      let target = path.join(ROOT, m[1]); if (m[1].endsWith("/")) target = path.join(target, "index.html");
+      check(fs.existsSync(target), `${p} links to ${m[1]} which exists`);
+    }
+  });
+  const robots = fs.readFileSync(path.join(ROOT, "robots.txt"), "utf8");
+  check(/Disallow: \/app\//.test(robots), "robots.txt keeps the staff app out of search engines");
+  check(/noindex/.test(fs.readFileSync(path.join(ROOT, "app/index.html"), "utf8")), "staff app page is noindex");
+  for (const m of fs.readFileSync(path.join(ROOT, "sitemap.xml"), "utf8").matchAll(/erideid\.com\/([^<]*)</g)) {
+    check(fs.existsSync(path.join(ROOT, m[1] || "index.html")), "sitemap entry " + (m[1] || "/") + " exists");
+  }
+  const landing = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  check(/name="website"/.test(landing) && /class="hp"/.test(landing), "request form has the hidden anti-spam field");
+  check(!/ebikebuy/i.test(landing.replace(/EBIKEBUY_CONFIG/g, "")), "landing page has no EbikeBuy branding");
+  const req = fs.readFileSync(path.join(ROOT, "sql/005_access_requests.sql"), "utf8");
+  check(/revoke all on public\.access_requests from anon, authenticated/.test(req) && !/grant select[^;]*access_requests/i.test(req), "visitors can add a request but never read them");
+  if (!bad) ok("pages, links, sitemap, robots, request form and its table");
+}
+
+console.log(failed ? `\n${failed} check(s) failed` : "\nAll checks passed");
+process.exit(failed ? 1 : 0);

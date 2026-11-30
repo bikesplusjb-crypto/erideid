@@ -1,0 +1,909 @@
+/* ==========================================================
+   eRideID shop app (Build 28).
+   Talks to Supabase with the public key only; every rule that
+   matters is enforced in the database (sql/002_build28.sql).
+   ========================================================== */
+(function () {
+  "use strict";
+  var L = window.ShopLogic;
+  var cfg = window.EBIKEBUY_CONFIG || {};
+  var configured = cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY && !/YOUR-/.test(cfg.SUPABASE_URL + cfg.SUPABASE_ANON_KEY);
+  var sb = configured && window.supabase ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
+
+  var S = {
+    user: null, memberships: [], shop: null, role: null,
+    customers: [], bikes: [], tickets: [], items: [],
+    loaded: false, recovery: false, scan: null
+  };
+  var $root = document.getElementById("root");
+
+  /* ---------------- small helpers ---------------- */
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function byId(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; }
+  function when(ts) { if (!ts) return ""; var d = new Date(ts); return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) + " " + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); }
+  function day(ts) { return ts ? new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : ""; }
+  function money(v) { return L.fmt(L.toCents(v)); }
+  function qty(v) { var n = Number(v); return Number.isInteger(n) ? String(n) : String(n); }
+  var toastTimer;
+  function toast(msg, isErr) {
+    var t = document.getElementById("toast"); t.textContent = msg; t.className = "toast" + (isErr ? " err" : "");
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.className = "toast hidden"; }, isErr ? 7000 : 3500);
+  }
+  function friendly(err) {
+    var m = (err && (err.message || err.error_description)) || String(err || "Something went wrong.");
+    if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return "Can't reach the server. Check the internet connection and try again.";
+    if (/JWT expired|invalid JWT|not authenticated/i.test(m)) return "Your sign-in expired. Please sign in again.";
+    if (/duplicate key.*inventory_items_shop_sku/i.test(m)) return "Another stock item already uses that SKU.";
+    if (/duplicate key.*passport_code/i.test(m)) return "Another bike already has that passport code.";
+    if (/row-level security|permission denied/i.test(m)) return "You don't have access to do that in this shop.";
+    return m;
+  }
+  async function run(p) { var r = await p; if (r.error) throw r.error; return r.data; }
+  async function fetchAll(table, order) {
+    var out = [], from = 0, page = 1000;
+    for (;;) {
+      var rows = await run(sb.from(table).select("*").eq("shop_id", S.shop.id).order(order || "created_at", { ascending: false }).range(from, from + page - 1));
+      out = out.concat(rows); if (rows.length < page) return out; from += page;
+    }
+  }
+  async function rpc(name, args) { return run(sb.rpc(name, args || {})); }
+  function val(form, name) { var el = form.elements[name]; if (!el) return ""; return el.type === "checkbox" ? el.checked : String(el.value).trim(); }
+  function download(name, text) {
+    var blob = new Blob([text], { type: "text/csv;charset=utf-8" });
+    var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+  function stamp() { return new Date().toISOString().slice(0, 10); }
+  function custName(id) { var c = byId(S.customers, id); return c ? c.name : "—"; }
+  function bikeName(b) { if (!b) return "—"; return b.name || [b.brand, b.model].filter(Boolean).join(" ") || "Bike"; }
+  function bikeById(id) { return byId(S.bikes, id); }
+  function statusPill(s) { return '<span class="pill s-' + esc(s) + '">' + esc(L.statusLabel(s)) + "</span>"; }
+  function estPill(s) { return '<span class="pill e-' + esc(s) + '">' + esc(L.ESTIMATE_STATUS[s] || s) + "</span>"; }
+  function flags(t) { return (t.safety_flag ? ' <span class="safety" title="Safety concern">SAFETY</span>' : "") + (t.priority === "rush" ? ' <span class="rush">RUSH</span>' : ""); }
+
+  /* ---------------- routing ---------------- */
+  function route() {
+    var h = (location.hash || "#/dashboard").replace(/^#\/?/, "").split("?");
+    var parts = h[0].split("/"); var q = {};
+    (h[1] || "").split("&").forEach(function (kv) { if (!kv) return; var p = kv.split("="); q[decodeURIComponent(p[0])] = decodeURIComponent(p[1] || ""); });
+    return { name: parts[0] || "dashboard", id: parts[1] || null, q: q };
+  }
+  function go(hash) { if (location.hash === hash) render(); else location.hash = hash; }
+  window.addEventListener("hashchange", function () { render(); });
+
+  /* ---------------- boot & auth ---------------- */
+  async function boot() {
+    if (!sb) return renderSetup();
+    sb.auth.onAuthStateChange(function (event, session) {
+      if (event === "PASSWORD_RECOVERY") { S.recovery = true; S.user = session && session.user; render(); return; }
+      if (event === "SIGNED_OUT") { S.user = null; S.shop = null; S.loaded = false; render(); }
+    });
+    var s = await sb.auth.getSession();
+    S.user = s.data.session ? s.data.session.user : null;
+    if (S.user) await loadMemberships();
+    render();
+  }
+
+  async function loadMemberships() {
+    var rows = await run(sb.from("shop_members").select("shop_id,role").eq("user_id", S.user.id));
+    var shops = rows.length ? await run(sb.from("shops").select("*").in("id", rows.map(function (r) { return r.shop_id; }))) : [];
+    S.memberships = rows.map(function (r) { return { role: r.role, shop: byId(shops, r.shop_id) }; }).filter(function (m) { return m.shop; });
+    var saved = null; try { saved = localStorage.getItem("ebp.shop"); } catch (e) {}
+    var pick = S.memberships.filter(function (m) { return m.shop.id === saved; })[0]
+      || S.memberships.filter(function (m) { return !m.shop.is_demo; })[0] || S.memberships[0];
+    if (pick) await useShop(pick.shop.id); else { S.shop = null; S.loaded = false; }
+  }
+
+  async function useShop(id) {
+    var m = S.memberships.filter(function (x) { return x.shop.id === id; })[0];
+    if (!m) return;
+    S.shop = m.shop; S.role = m.role; S.loaded = false;
+    try { localStorage.setItem("ebp.shop", id); } catch (e) {}
+    await reload();
+  }
+
+  async function reload() {
+    var r = await Promise.all([fetchAll("customers"), fetchAll("bikes"), fetchAll("repair_tickets", "ticket_number"), fetchAll("inventory_items")]);
+    S.customers = r[0]; S.bikes = r[1]; S.tickets = r[2]; S.items = r[3];
+    var shop = await run(sb.from("shops").select("*").eq("id", S.shop.id));
+    if (shop[0]) S.shop = shop[0];
+    S.loaded = true;
+  }
+
+  function renderSetup() {
+    $root.innerHTML = '<div class="auth"><div class="card"><h1>Setup needed</h1><p>Add your Supabase Project URL and publishable (anon) key to <code>app/config.js</code>, then reload. See <code>README.md</code>.</p>' +
+      '<p class="muted small">Never put a service_role or secret key in that file.</p></div></div>';
+  }
+
+  function renderAuth() {
+    $root.innerHTML = '<div class="auth"><div class="brand" style="color:#000;justify-content:center"><span class="dot">e</span><span><b>eRideID</b><small style="color:#666">SHOP</small></span></div>' +
+      '<div class="card"><h1 style="margin-bottom:6px">Sign in</h1><p class="muted small">Staff accounts only. Shop records are private to your shop. <a href="../">What is eRideID?</a></p>' +
+      '<form data-form="signin" autocomplete="on"><label for="au-email">Email</label><input id="au-email" name="email" type="email" autocomplete="email" required>' +
+      '<label for="au-pass">Password</label><input id="au-pass" name="password" type="password" autocomplete="current-password" minlength="8" required>' +
+      '<button class="btn lime" type="submit">Sign in</button> <button class="btn ghost" type="button" data-action="signup">Create account</button> ' +
+      '<button class="btn ghost small" type="button" data-action="reset">Forgot password</button></form><p id="authmsg" class="small" role="status"></p></div></div>';
+  }
+
+  function renderRecovery() {
+    $root.innerHTML = '<div class="auth"><div class="card"><h1>Set a new password</h1>' +
+      '<form data-form="newpass"><label for="np">New password (8+ characters)</label><input id="np" name="password" type="password" minlength="8" autocomplete="new-password" required>' +
+      '<button class="btn lime" type="submit">Save password</button></form></div></div>';
+  }
+
+  function renderNoShop() {
+    $root.innerHTML = '<div class="auth" style="max-width:560px"><div class="card"><div class="row"><h1>Welcome</h1><button class="btn ghost small" data-action="signout">Sign out</button></div>' +
+      '<p class="muted">Signed in as ' + esc(S.user.email) + "</p>" +
+      '<h3>Create your shop</h3><form data-form="createshop"><label for="sn">Shop name</label><input id="sn" name="name" maxlength="120" placeholder="Bikes Plus" required><button class="btn lime" type="submit">Create shop</button></form>' +
+      '<h3>Or join a shop</h3><p class="small muted">Ask the shop owner for the 12-character join code in their Settings.</p>' +
+      '<form data-form="joinshop"><label for="jc">Join code</label><input id="jc" name="code" maxlength="12" autocomplete="off" required><button class="btn" type="submit">Join shop</button></form>' +
+      '<h3>Just looking?</h3><p class="small muted">A practice shop with made-up customers, separate from any real shop.</p><button class="btn ghost" data-action="demo">Open a demo shop</button></div></div>';
+  }
+
+  /* ---------------- shell ---------------- */
+  var NAV = [["dashboard", "Dashboard"], ["queue", "Repair queue"], ["customers", "Customers"], ["bikes", "Bikes"], ["inventory", "Inventory"], ["settings", "Settings"]];
+  function shell(active, body) {
+    var section = { ticket: "queue", customer: "customers", bike: "bikes", item: "inventory", newticket: "queue", label: "bikes" }[active] || active;
+    var r = route();
+    var searchVal = r.name === "queue" ? (r.q.q || "") : "";
+    return '<div class="app"><aside class="side"><a class="brand" href="#/dashboard"><span class="dot">e</span><span><b>eRideID</b><small>SHOP</small></span></a>' +
+      '<nav aria-label="Main">' + NAV.map(function (n) { return '<a href="#/' + n[0] + '"' + (section === n[0] ? ' aria-current="page"' : "") + ">" + n[1] + "</a>"; }).join("") + "</nav>" +
+      '<div class="shopname">' + esc(S.shop.name) + "<br>" + esc(L.ROLES[S.role] || S.role) + "</div></aside>" +
+      '<div><div class="top no-print"><form data-form="search" class="search" role="search"><label class="hidden" for="q">Search tickets</label>' +
+      '<input id="q" name="q" type="search" placeholder="Search ticket #, customer, phone, bike, serial…  (press /)" value="' + esc(searchVal) + '"></form>' +
+      '<label class="hidden" for="scan">Scan</label><input id="scan" class="scan" placeholder="▣ Scan QR here (F2)" autocomplete="off" spellcheck="false" aria-describedby="scanhelp">' +
+      '<span id="scanhelp" class="hidden">Click here, then scan a bike passport QR code, a ticket number or a serial number.</span></div>' +
+      '<main class="content" id="main">' +
+      (S.shop.is_demo ? '<div class="banner demo"><b>DEMO SHOP.</b> Practice data only. Switch to your real shop in Settings.</div>' : "") +
+      scanResult() + body + "</main></div></div>";
+  }
+
+  function scanResult() {
+    var r = S.scan; if (!r) return "";
+    if (r.kind === "none") return '<div class="banner err scanresult" role="alert"><b>Scan not recognised.</b> ' + esc(r.message) + ' <button class="btn ghost small" data-action="clearscan">Dismiss</button></div>';
+    if (r.kind === "ticket") {
+      var t = r.ticket;
+      return '<div class="banner pilot scanresult" role="status"><b>Ticket #' + t.ticket_number + "</b> · " + esc(bikeName(bikeById(t.bike_id))) + " · " + statusPill(t.status) +
+        ' <a class="btn small" href="#/ticket/' + t.id + '">Open ticket</a> <button class="btn ghost small" data-action="clearscan">Dismiss</button></div>';
+    }
+    var b = r.bike;
+    var open = S.tickets.filter(function (t) { return t.bike_id === b.id && L.isOpen(t.status); });
+    return '<div class="banner pilot scanresult" role="status"><b>' + esc(bikeName(b)) + "</b> <span class=\"mono small\">" + esc(b.passport_code) + "</span> · owner on file: " + esc(custName(b.customer_id)) +
+      (open.length ? " · open ticket " + open.map(function (t) { return '<a href="#/ticket/' + t.id + '">#' + t.ticket_number + "</a>"; }).join(", ") : " · no open ticket") +
+      ' <a class="btn small" href="#/bike/' + b.id + '">Open bike</a> <a class="btn lime small" href="#/newticket?bike=' + b.id + '">New ticket</a> <button class="btn ghost small" data-action="clearscan">Dismiss</button></div>';
+  }
+
+  /* ---------------- views ---------------- */
+  function vDashboard() {
+    var open = S.tickets.filter(function (t) { return L.isOpen(t.status) && !t.archived_at; });
+    var counts = {}; open.forEach(function (t) { counts[t.status] = (counts[t.status] || 0) + 1; });
+    var safety = open.filter(function (t) { return t.safety_flag; }).length;
+    var low = S.items.filter(L.isLowStock);
+    var recent = S.tickets.slice().sort(function (a, b) { return a.updated_at < b.updated_at ? 1 : -1; }).slice(0, 8);
+    return '<div class="row" style="margin-bottom:12px"><h1>Dashboard</h1><a class="btn lime" href="#/newticket">+ New ticket</a></div>' +
+      '<div class="stats"><a class="stat" href="#/queue"><span class="muted small">Open tickets</span><b>' + open.length + "</b></a>" +
+      '<a class="stat' + (safety ? " alert" : "") + '" href="#/queue?safety=1"><span class="muted small">Safety flagged</span><b>' + safety + "</b></a>" +
+      L.OPEN.map(function (s) { return '<a class="stat" href="#/queue?status=' + s + '"><span class="muted small">' + esc(L.statusLabel(s)) + "</span><b>" + (counts[s] || 0) + "</b></a>"; }).join("") + "</div>" +
+      '<div class="grid2"><div class="card"><h2>Recently updated</h2>' + ticketTable(recent) + '</div><div class="card"><h2>Low stock</h2>' +
+      (low.length ? "<table><tr><th>Item</th><th class=num>On hand</th><th class=num>Reorder at</th></tr>" + low.map(function (i) {
+        return '<tr class="click" data-href="#/item/' + i.id + '"><td>' + esc(i.name) + '</td><td class="num low">' + qty(i.qty_on_hand) + '</td><td class="num">' + qty(i.low_stock_threshold) + "</td></tr>";
+      }).join("") + "</table>" : '<div class="empty">Nothing is low.</div>') + "</div></div>";
+  }
+
+  function ticketTable(list) {
+    if (!list.length) return '<div class="empty">No tickets here yet.</div>';
+    return '<div class="tablewrap"><table><thead><tr><th>#</th><th>Customer</th><th>Bike</th><th>Problem</th><th>Status</th><th>Updated</th></tr></thead><tbody>' +
+      list.map(function (t) {
+        return '<tr class="click" data-href="#/ticket/' + t.id + '"><td><a href="#/ticket/' + t.id + '"><b>#' + t.ticket_number + "</b></a>" + flags(t) + "</td><td>" + esc(custName(t.customer_id)) +
+          "</td><td>" + esc(bikeName(bikeById(t.bike_id))) + "</td><td>" + esc(t.complaint.length > 70 ? t.complaint.slice(0, 70) + "…" : t.complaint) + "</td><td>" + statusPill(t.status) +
+          '</td><td class="small muted">' + day(t.updated_at) + "</td></tr>";
+      }).join("") + "</tbody></table></div>";
+  }
+
+  function queueList(q) {
+    var list = L.searchTickets(q.q, S);
+    var st = q.status || (q.q ? "all" : "open");
+    if (st === "open") list = list.filter(function (t) { return L.isOpen(t.status); });
+    else if (st !== "all") list = list.filter(function (t) { return t.status === st; });
+    if (q.safety === "1") list = list.filter(function (t) { return t.safety_flag; });
+    if (q.archived !== "1") list = list.filter(function (t) { return !t.archived_at; });
+    return { list: list, st: st };
+  }
+
+  function vQueue(q) {
+    var r = queueList(q);
+    return '<div class="row" style="margin-bottom:12px"><h1>Repair queue</h1><span><button class="btn ghost" data-action="export-queue">Export CSV</button><a class="btn lime" href="#/newticket">+ New ticket</a></span></div>' +
+      '<div class="card no-print"><form data-form="queuefilter" class="grid3"><div><label for="fs">Status</label><select id="fs" name="status">' +
+      '<option value="open"' + (r.st === "open" ? " selected" : "") + ">All open</option><option value=\"all\"" + (r.st === "all" ? " selected" : "") + ">Everything</option>" +
+      L.STATUSES.map(function (s) { return '<option value="' + s.key + '"' + (r.st === s.key ? " selected" : "") + ">" + s.label + "</option>"; }).join("") +
+      '</select></div><div><label for="fq">Search</label><input id="fq" name="q" type="search" value="' + esc(q.q || "") + '" placeholder="ticket, name, phone, bike, serial"></div>' +
+      '<div><label>&nbsp;</label><label class="inline"><input type="checkbox" name="safety"' + (q.safety === "1" ? " checked" : "") + "> Safety flagged only</label>" +
+      '<label class="inline"><input type="checkbox" name="archived"' + (q.archived === "1" ? " checked" : "") + "> Include archived</label></div></form></div>" +
+      '<p class="muted small">' + r.list.length + " ticket" + (r.list.length === 1 ? "" : "s") + "</p>" + ticketTable(r.list);
+  }
+
+  function customerOptions(sel) {
+    return S.customers.filter(function (c) { return !c.archived_at; }).sort(function (a, b) { return a.name.localeCompare(b.name); })
+      .map(function (c) { return '<option value="' + c.id + '"' + (c.id === sel ? " selected" : "") + ">" + esc(c.name) + (c.phone ? " · " + esc(c.phone) : "") + "</option>"; }).join("");
+  }
+
+  function vNewTicket(q) {
+    var bike = q.bike ? bikeById(q.bike) : null;
+    var cid = bike ? bike.customer_id : (q.customer || "");
+    var bikes = S.bikes.filter(function (b) { return !b.archived_at && (!cid || b.customer_id === cid); });
+    if (!S.customers.length) return '<div class="card"><h1>New ticket</h1><p>Add a customer and their bike first.</p><a class="btn lime" href="#/customers?new=1">+ Add customer</a></div>';
+    return '<div class="card" style="max-width:720px"><h1 style="margin-bottom:12px">New repair ticket</h1><form data-form="newticket">' +
+      '<label for="nt-c">Customer</label><select id="nt-c" name="customer_id" data-action-change="pickcustomer" required><option value="">Choose…</option>' + customerOptions(cid) + "</select>" +
+      '<label for="nt-b">Bike</label><select id="nt-b" name="bike_id" required>' + (bikes.length ? bikes.map(function (b) {
+        return '<option value="' + b.id + '"' + (bike && b.id === bike.id ? " selected" : "") + ">" + esc(bikeName(b)) + (cid ? "" : " — " + esc(custName(b.customer_id))) + "</option>";
+      }).join("") : '<option value="">No bikes for this customer</option>') + "</select>" +
+      (cid ? '<p class="small"><a href="#/bikes?new=1&customer=' + cid + '">+ Add a bike for this customer</a></p>' : "") +
+      '<label for="nt-p">What the customer says is wrong *</label><textarea id="nt-p" name="complaint" maxlength="2000" required></textarea>' +
+      '<label for="nt-i">Condition at drop-off (scratches, missing parts, battery charge…)</label><textarea id="nt-i" name="intake_condition" maxlength="2000"></textarea>' +
+      '<label class="inline"><input type="checkbox" name="safety_flag"> Safety concern (brakes, battery, frame, wiring)</label>' +
+      '<label class="inline"><input type="checkbox" name="rush"> Rush</label><br>' +
+      '<button class="btn lime" type="submit">Check in bike</button> <a class="btn ghost" href="#/queue">Cancel</a></form></div>';
+  }
+
+  /* ----- ticket detail ----- */
+  var T = null; // loaded detail for the open ticket
+  async function loadTicket(id) {
+    var t = byId(S.tickets, id);
+    if (!t) { var rows = await run(sb.from("repair_tickets").select("*").eq("id", id)); t = rows[0]; if (!t) return null; }
+    var r = await Promise.all([
+      run(sb.from("repair_tickets").select("*").eq("id", id)),
+      run(sb.from("ticket_inspections").select("*").eq("ticket_id", id)),
+      run(sb.from("estimate_versions").select("*").eq("ticket_id", id).order("version_no", { ascending: true })),
+      run(sb.from("change_orders").select("*").eq("ticket_id", id).order("co_number", { ascending: true })),
+      run(sb.from("approval_events").select("*").eq("ticket_id", id).order("created_at", { ascending: true })),
+      run(sb.from("ticket_part_usage").select("*").eq("ticket_id", id).order("created_at", { ascending: true })),
+      run(sb.from("ticket_activity_log").select("*").eq("ticket_id", id).order("created_at", { ascending: false }).limit(200))
+    ]);
+    var versions = r[2], items = [];
+    if (versions.length) items = await run(sb.from("estimate_items").select("*").in("estimate_version_id", versions.map(function (v) { return v.id; })).order("sort", { ascending: true }).order("created_at", { ascending: true }));
+    var fresh = r[0][0] || t;
+    S.tickets = S.tickets.map(function (x) { return x.id === id ? fresh : x; });
+    T = { id: id, ticket: fresh, inspection: r[1][0] || null, versions: versions, items: items, cos: r[3], approvals: r[4], usage: r[5], activity: r[6] };
+    return T;
+  }
+  function itemsOf(vid) { return T.items.filter(function (i) { return i.estimate_version_id === vid; }); }
+
+  function vTicket() {
+    var t = T.ticket, b = bikeById(t.bike_id) || {}, c = byId(S.customers, t.customer_id) || {};
+    var next = L.nextStatuses(t.status);
+    var initial = T.versions.filter(function (v) { return v.kind === "initial"; });
+    var initialApproved = initial.some(function (v) { return v.status === "approved"; });
+    var pendingParts = L.pendingDeductions(T.usage);
+    var closed = t.status === "completed" || t.status === "cancelled";
+
+    var head = '<div class="printonly"><h2>' + esc(S.shop.name) + "</h2></div>" +
+      '<div class="row" style="margin-bottom:10px"><h1>Ticket #' + t.ticket_number + " " + statusPill(t.status) + flags(t) + "</h1>" +
+      '<span class="no-print"><button class="btn ghost" data-action="print">Print</button><a class="btn ghost" href="#/queue">Back to queue</a></span></div>';
+
+    var status = '<div class="card no-print"><h2>Move to</h2>' + (next.length ? '<div class="row" style="justify-content:flex-start">' + next.map(function (s) {
+      var dis = s === "approved" && !initialApproved;
+      return '<button class="btn' + (s === "cancelled" ? " ghost" : s === "completed" ? " lime" : "") + '" data-action="status" data-status="' + s + '"' + (dis ? ' disabled title="Record the customer\'s approval on the estimate below"' : "") + ">" + esc(L.statusLabel(s)) + "</button>";
+    }).join("") + "</div>" : '<p class="muted">This ticket is closed.</p>') +
+      (next.length ? '<label for="st-note" style="margin-top:8px">Note for this change (optional)</label><input id="st-note" maxlength="500" placeholder="e.g. waiting on pads from QBP">' : "") +
+      (next.indexOf("approved") !== -1 && !initialApproved ? '<p class="small muted">Approved is set by recording the customer\'s decision on the estimate.</p>' : "") + "</div>";
+
+    var details = '<div class="grid2"><div class="card"><h2>Customer &amp; bike</h2><div class="kv">' +
+      "<div>Customer</div><div><a href=\"#/customer/" + c.id + '">' + esc(c.name) + "</a></div><div>Phone</div><div>" + esc(c.phone || "—") + "</div>" +
+      "<div>Bike</div><div><a href=\"#/bike/" + b.id + '">' + esc(bikeName(b)) + "</a>" + (b.model_year ? " (" + esc(b.model_year) + ")" : "") + "</div>" +
+      "<div>Serial</div><div class=mono>" + esc(b.serial_number || "—") + "</div><div>Passport</div><div class=mono>" + esc(b.passport_code || "") + "</div>" +
+      "<div>Odometer</div><div>" + (b.odometer != null ? esc(b.odometer) + " " + esc(b.odometer_unit) : "—") + "</div>" +
+      "<div>Checked in</div><div>" + when(t.created_at) + "</div>" + (t.completed_at ? "<div>Completed</div><div>" + when(t.completed_at) + "</div>" : "") + "</div></div>" +
+      '<div class="card"><h2>Drop-off</h2><form data-form="ticketdetails"><label for="td-c">Customer\'s complaint</label><textarea id="td-c" name="complaint" maxlength="2000" required>' + esc(t.complaint) + "</textarea>" +
+      '<label for="td-i">Condition at drop-off</label><textarea id="td-i" name="intake_condition" maxlength="2000">' + esc(t.intake_condition || "") + "</textarea>" +
+      '<label class="inline"><input type="checkbox" name="safety_flag"' + (t.safety_flag ? " checked" : "") + "> Safety concern</label>" +
+      '<label class="inline"><input type="checkbox" name="rush"' + (t.priority === "rush" ? " checked" : "") + "> Rush</label><br>" +
+      '<button class="btn no-print" type="submit">Save</button></form></div></div>';
+
+    var insp = '<div class="card"><h2>Inspection findings</h2><form data-form="inspection"><label class="hidden" for="in-f">Findings</label><textarea id="in-f" name="findings" rows="4" maxlength="10000" placeholder="What the mechanic found">' +
+      esc(T.inspection ? T.inspection.findings : "") + '</textarea><button class="btn no-print" type="submit">Save findings</button>' +
+      (T.inspection ? ' <span class="small muted">Last saved ' + when(T.inspection.updated_at) + "</span>" : "") + "</form></div>";
+
+    // estimate
+    var latestInitial = initial[initial.length - 1];
+    var est = '<div class="card"><div class="row"><h2>Estimate</h2>' +
+      (!initialApproved && !closed && !(latestInitial && latestInitial.status === "draft") ? '<button class="btn no-print" data-action="newversion">' + (initial.length ? "Start new version" : "Start estimate") + "</button>" : "") + "</div>" +
+      '<div class="banner pilot small no-print"><b>Pilot simulation.</b> Approvals here are recorded by staff for the in-shop pilot. Nothing is sent to the customer and nothing here is a signature.</div>' +
+      (initial.length ? initial.slice().reverse().map(function (v) { return versionBlock(v, v === latestInitial); }).join("") : '<div class="empty">No estimate yet.</div>') + "</div>";
+
+    var cos = '<div class="card"><div class="row"><h2>Change orders</h2></div>' +
+      (initialApproved && !closed ? '<form data-form="newco" class="no-print row" style="justify-content:flex-start;align-items:flex-end"><div style="flex:1 1 300px"><label for="co-r">Extra work found</label><input id="co-r" name="reason" maxlength="500" placeholder="e.g. rear rotor bent" required></div><button class="btn" type="submit">Add change order</button></form>' :
+        '<p class="small muted">Available once the estimate is approved. Extra work always gets its own approval.</p>') +
+      T.cos.slice().reverse().map(function (co) {
+        var vs = T.versions.filter(function (v) { return v.change_order_id === co.id; });
+        var last = vs[vs.length - 1];
+        return '<div class="version"><div class="row"><h3 style="margin:0">Change order ' + co.co_number + ": " + esc(co.reason) + " " + estPill(co.status) + "</h3>" +
+          (co.status !== "approved" && last && last.status !== "draft" && last.status !== "pending" && !closed ? '<button class="btn ghost small no-print" data-action="newcoversion" data-co="' + co.id + '">Revise</button>' : "") + "</div>" +
+          vs.slice().reverse().map(function (v) { return versionBlock(v, v === last); }).join("") + "</div>";
+      }).join("") + "</div>";
+
+    // parts used
+    var parts = '<div class="card"><div class="row"><h2>Parts used</h2>' +
+      (pendingParts.length ? '<button class="btn lime no-print" data-action="consumeall">Take ' + pendingParts.length + " from stock</button>" : "") + "</div>" +
+      (T.usage.length ? "<table><thead><tr><th>Item</th><th class=num>Qty</th><th>Stock</th><th class=no-print></th></tr></thead><tbody>" + T.usage.map(function (u) {
+        var it = byId(S.items, u.inventory_item_id) || {};
+        return "<tr><td>" + esc(it.name || "Item") + (it.sku ? ' <span class="small muted">' + esc(it.sku) + "</span>" : "") + (u.estimate_item_id ? ' <span class="small muted">(from estimate)</span>' : "") +
+          '</td><td class="num">' + qty(u.qty) + "</td><td>" + (u.consumed_at ? '<span class="pill e-approved">Taken from stock ' + day(u.consumed_at) + "</span>" : '<span class="pill e-pending">Planned</span>') +
+          '</td><td class="no-print">' + (u.consumed_at ? "" : '<button class="btn small" data-action="consume" data-id="' + u.id + '">Take from stock</button>' +
+          (u.estimate_item_id ? "" : '<button class="btn ghost small" data-action="removepart" data-id="' + u.id + '">Remove</button>')) + "</td></tr>";
+      }).join("") + "</tbody></table>" : '<div class="empty">No parts on this ticket.</div>') +
+      (!closed ? '<form data-form="addpart" class="no-print row" style="justify-content:flex-start;align-items:flex-end;margin-top:10px"><div style="flex:1 1 280px"><label for="ap-i">Add a part from stock</label><select id="ap-i" name="item" required><option value="">Choose…</option>' +
+        stockOptions() + '</select></div><div style="width:90px"><label for="ap-q">Qty</label><input id="ap-q" name="qty" value="1" inputmode="decimal" required></div><button class="btn" type="submit">Add</button></form>' : "") +
+      '<p class="small muted">Planned parts are only taken out of stock when you press "Take from stock". Each part can only be taken once.</p></div>';
+
+    var acts = '<div class="card"><h2>Activity</h2><form data-form="note" class="no-print row" style="justify-content:flex-start;align-items:flex-end"><div style="flex:1 1 300px"><label for="nt">Add a note</label><input id="nt" name="note" maxlength="1000" required></div><button class="btn" type="submit">Add note</button></form>' +
+      '<ul class="activity">' + T.activity.map(activityLine).join("") + "</ul></div>";
+
+    var printFoot = '<div class="printonly small"><p>Pilot record printed ' + when(new Date().toISOString()) + ". Estimate approvals shown are staff-recorded pilot entries, not customer signatures.</p></div>";
+    return head + status + details + insp + est + cos + parts + acts + printFoot;
+  }
+
+  function stockOptions() {
+    return S.items.filter(function (i) { return !i.archived_at; }).sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (i) {
+      return '<option value="' + i.id + '" data-price="' + esc(i.sale_price) + '">' + esc(i.name) + (i.sku ? " (" + esc(i.sku) + ")" : "") + " · " + qty(i.qty_on_hand) + " on hand · " + money(i.sale_price) + "</option>";
+    }).join("");
+  }
+
+  function versionBlock(v, current) {
+    var items = itemsOf(v.id);
+    var tot = L.totals(items, v.tax_rate);
+    var draft = v.status === "draft";
+    var decisions = T.approvals.filter(function (a) { return a.estimate_version_id === v.id; });
+    var html = '<div class="version' + (current ? " current" : "") + '"><div class="row"><b>Version ' + v.version_no + " " + estPill(v.status) + "</b>" +
+      '<span class="small muted">Created ' + when(v.created_at) + (v.submitted_at ? " · sent " + when(v.submitted_at) : "") + "</span></div>";
+    html += '<div class="tablewrap"><table><thead><tr><th>Type</th><th>Description</th><th class=num>Qty</th><th class=num>Each</th><th class=num>Amount</th><th>Tax</th>' + (draft ? '<th class="no-print"></th>' : "") + "</tr></thead><tbody>" +
+      (items.length ? items.map(function (i) {
+        return "<tr><td>" + esc({ part: "Part", labor: "Labor", other: "Other" }[i.kind] || i.kind) + "</td><td>" + esc(i.description) + '</td><td class="num">' + qty(i.qty) + '</td><td class="num">' + money(i.unit_price) + '</td><td class="num">' + L.fmt(L.lineCents(i.qty, i.unit_price)) +
+          "</td><td>" + (i.taxable ? "Yes" : "No") + "</td>" + (draft ? '<td class="no-print"><button class="btn ghost small" data-action="delline" data-id="' + i.id + '" aria-label="Remove line">Remove</button></td>' : "") + "</tr>";
+      }).join("") : '<tr><td colspan="7" class="muted">No lines yet.</td></tr>') + "</tbody></table></div>";
+    html += '<table class="totals" style="width:auto;margin-left:auto"><tr><td>Subtotal</td><td class="num">' + L.fmt(tot.subtotal) + "</td></tr><tr><td>Tax (" + esc(L.rateToPercent(v.tax_rate)) + "% on " + L.fmt(tot.taxable) + ')</td><td class="num">' + L.fmt(tot.tax) +
+      '</td></tr><tr class="grand"><td>Total</td><td class="num" data-total="' + v.id + '">' + L.fmt(tot.total) + "</td></tr></table>";
+    if (v.total != null && L.toCents(v.total) !== tot.total) html += '<p class="banner err small">The saved total (' + money(v.total) + ") doesn't match the lines. Reload the page.</p>";
+    if (draft) {
+      html += '<form data-form="addline" data-version="' + v.id + '" class="no-print" style="margin-top:10px"><div class="grid3">' +
+        '<div><label>Type</label><select name="kind" data-action-change="linekind"><option value="part">Part</option><option value="labor">Labor</option><option value="other">Other</option></select></div>' +
+        '<div><label>From stock (parts)</label><select name="inventory_item_id" data-action-change="linestock"><option value="">Not a stock item</option>' + stockOptions() + "</select></div>" +
+        '<div><label>Description</label><input name="description" maxlength="300" required></div>' +
+        '<div><label>Qty / hours</label><input name="qty" value="1" inputmode="decimal" required></div>' +
+        '<div><label>Price each ($)</label><input name="unit_price" inputmode="decimal" placeholder="0.00" required></div>' +
+        '<div><label>&nbsp;</label><label class="inline"><input type="checkbox" name="taxable" checked> Taxable</label></div></div>' +
+        '<button class="btn" type="submit">Add line</button></form>' +
+        '<form data-form="taxrate" data-version="' + v.id + '" class="no-print row" style="justify-content:flex-start;align-items:flex-end;margin-top:8px"><div style="width:140px"><label>Tax rate %</label><input name="pct" value="' + esc(L.rateToPercent(v.tax_rate)) + '" inputmode="decimal"></div><button class="btn ghost" type="submit">Set tax</button></form>' +
+        '<p class="no-print" style="margin-top:10px"><button class="btn lime" data-action="submit" data-id="' + v.id + '"' + (items.length ? "" : " disabled") + ">Lock &amp; mark sent to customer</button></p>";
+    }
+    if (v.status === "pending") {
+      html += '<form data-form="decision" data-version="' + v.id + '" class="no-print" style="margin-top:10px"><label>Customer\'s decision (pilot simulation: recorded by staff)</label>' +
+        '<input name="note" maxlength="1000" placeholder="How they told you, e.g. by phone at 2:15pm">' +
+        '<button class="btn lime" type="submit" name="d" value="approved">Record approval</button><button class="btn ghost" type="submit" name="d" value="change_requested">Customer wants changes</button><button class="btn ghost" type="submit" name="d" value="declined">Record decline</button></form>';
+    }
+    decisions.forEach(function (a) {
+      html += '<p class="small">' + estPill(a.decision) + " recorded " + when(a.created_at) + " for " + money(a.total_at_decision) + " · <i>pilot simulation</i>" + (a.note ? " · " + esc(a.note) : "") + "</p>";
+    });
+    return html + "</div>";
+  }
+
+  var ACTION_TEXT = {
+    ticket_created: "Ticket created", status_changed: "Status changed", ticket_edited: "Ticket details edited", inspection_saved: "Inspection findings saved",
+    estimate_version_created: "Estimate version started", estimate_submitted: "Estimate locked and marked sent", approval_recorded: "Customer decision recorded (pilot simulation)",
+    change_order_created: "Change order added", part_added: "Part added", part_removed: "Part removed", part_consumed: "Part taken from stock", note: "Note"
+  };
+  function activityLine(a) {
+    var d = a.detail || {}, extra = "";
+    if (a.action === "status_changed") extra = L.statusLabel(d.from) + " → " + L.statusLabel(d.to) + (d.note ? " · " + d.note : "");
+    else if (a.action === "approval_recorded") extra = (L.ESTIMATE_STATUS[d.decision] || d.decision) + ", version " + d.version_no + (d.total != null ? ", " + money(d.total) : "") + (d.note ? " · " + d.note : "");
+    else if (a.action === "estimate_submitted") extra = "version " + d.version_no + ", " + money(d.total);
+    else if (a.action === "estimate_version_created") extra = "version " + d.version_no + (d.kind === "change_order" ? " (change order)" : "");
+    else if (a.action === "ticket_edited") extra = (d.fields || []).join(", ");
+    else if (a.action === "change_order_created") extra = "#" + d.co_number + ": " + d.reason;
+    else if (a.action === "part_consumed") extra = (d.name || "") + " × " + d.qty;
+    else if (a.action === "note") extra = d.text || "";
+    return "<li><b>" + esc(ACTION_TEXT[a.action] || a.action) + "</b>" + (extra ? ": " + esc(extra) : "") + ' <span class="small muted">' + when(a.created_at) + "</span></li>";
+  }
+
+  /* ----- customers ----- */
+  function vCustomers(q) {
+    var term = (q.s || "").toLowerCase(), qd = L.digits(term);
+    var list = S.customers.filter(function (c) { return q.archived === "1" || !c.archived_at; }).filter(function (c) {
+      if (!term) return true;
+      return (c.name + " " + (c.email || "")).toLowerCase().indexOf(term) !== -1 || (qd.length >= 3 && L.digits(c.phone).indexOf(qd) !== -1);
+    }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+    return '<div class="row" style="margin-bottom:12px"><h1>Customers</h1><span><button class="btn ghost" data-action="export" data-what="customers">Export CSV</button></span></div>' +
+      '<div class="card"><h2>Add customer</h2><form data-form="addcustomer" class="grid3"><div><label for="ac-n">Name *</label><input id="ac-n" name="name" maxlength="160" required></div>' +
+      '<div><label for="ac-p">Phone</label><input id="ac-p" name="phone" type="tel" maxlength="40"></div><div><label for="ac-e">Email</label><input id="ac-e" name="email" type="email" maxlength="200"></div>' +
+      '<div><button class="btn lime" type="submit">Save customer</button></div></form><p class="small muted">Only collect what you need to reach them about the repair.</p></div>' +
+      '<div class="card"><form data-form="custfilter" class="row" style="justify-content:flex-start"><div style="flex:1 1 260px"><label for="cf">Find</label><input id="cf" name="s" type="search" value="' + esc(q.s || "") + '" placeholder="name, email or phone"></div>' +
+      '<label class="inline"><input type="checkbox" name="archived"' + (q.archived === "1" ? " checked" : "") + "> Show archived</label></form>" +
+      (list.length ? "<table><thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Bikes</th><th>Open tickets</th></tr></thead><tbody>" + list.map(function (c) {
+        var bk = S.bikes.filter(function (b) { return b.customer_id === c.id && !b.archived_at; }).length;
+        var ot = S.tickets.filter(function (t) { return t.customer_id === c.id && L.isOpen(t.status); }).length;
+        return '<tr class="click" data-href="#/customer/' + c.id + '"><td><a href="#/customer/' + c.id + '">' + esc(c.name) + "</a>" + (c.archived_at ? ' <span class="pill e-superseded">archived</span>' : "") + "</td><td>" + esc(c.phone || "") + "</td><td>" + esc(c.email || "") + "</td><td>" + bk + "</td><td>" + ot + "</td></tr>";
+      }).join("") + "</tbody></table>" : '<div class="empty">No customers' + (term ? " match." : " yet.") + "</div>") + "</div>";
+  }
+
+  function vCustomer(id) {
+    var c = byId(S.customers, id); if (!c) return notFound();
+    var bikes = S.bikes.filter(function (b) { return b.customer_id === id; });
+    var tickets = S.tickets.filter(function (t) { return t.customer_id === id; });
+    return '<div class="row" style="margin-bottom:12px"><h1>' + esc(c.name) + (c.archived_at ? ' <span class="pill e-superseded">archived</span>' : "") + '</h1><span><a class="btn lime" href="#/newticket?customer=' + id + '">+ New ticket</a></span></div>' +
+      '<div class="grid2"><div class="card"><h2>Details</h2><form data-form="editcustomer" data-id="' + id + '"><label for="ec-n">Name *</label><input id="ec-n" name="name" value="' + esc(c.name) + '" maxlength="160" required>' +
+      '<label for="ec-p">Phone</label><input id="ec-p" name="phone" type="tel" value="' + esc(c.phone || "") + '" maxlength="40"><label for="ec-e">Email</label><input id="ec-e" name="email" type="email" value="' + esc(c.email || "") + '" maxlength="200">' +
+      '<label for="ec-no">Notes</label><textarea id="ec-no" name="notes" maxlength="2000">' + esc(c.notes || "") + '</textarea><button class="btn" type="submit">Save</button> ' +
+      '<button class="btn ghost" type="button" data-action="archive" data-table="customers" data-id="' + id + '" data-on="' + (c.archived_at ? "0" : "1") + '">' + (c.archived_at ? "Restore" : "Archive") + "</button></form></div>" +
+      '<div class="card"><div class="row"><h2>Bikes</h2><a class="btn small" href="#/bikes?new=1&customer=' + id + '">+ Add bike</a></div>' +
+      (bikes.length ? "<ul>" + bikes.map(function (b) { return '<li><a href="#/bike/' + b.id + '">' + esc(bikeName(b)) + "</a> <span class=\"mono small\">" + esc(b.passport_code) + "</span>" + (b.archived_at ? " (archived)" : "") + "</li>"; }).join("") + "</ul>" : '<div class="empty">No bikes yet.</div>') + "</div></div>" +
+      '<div class="card"><h2>Tickets</h2>' + ticketTable(tickets) + "</div>";
+  }
+
+  /* ----- bikes ----- */
+  function bikeFields(b, cid) {
+    b = b || {};
+    return '<div class="grid3"><div><label>Customer *</label><select name="customer_id" required><option value="">Choose…</option>' + customerOptions(b.customer_id || cid) + "</select></div>" +
+      '<div><label>Brand</label><input name="brand" maxlength="80" value="' + esc(b.brand || "") + '"></div><div><label>Model</label><input name="model" maxlength="120" value="' + esc(b.model || "") + '"></div>' +
+      '<div><label>Year</label><input name="model_year" maxlength="4" inputmode="numeric" value="' + esc(b.model_year || "") + '"></div>' +
+      '<div><label>Type</label><input name="bike_type" maxlength="60" list="biketypes" value="' + esc(b.bike_type || "") + '" placeholder="Commuter, fat tire, trike…"></div>' +
+      '<div><label>Serial number (private)</label><input name="serial_number" maxlength="80" value="' + esc(b.serial_number || "") + '" autocomplete="off"></div>' +
+      '<div><label>Odometer</label><input name="odometer" inputmode="decimal" value="' + esc(b.odometer == null ? "" : b.odometer) + '"></div>' +
+      '<div><label>Units</label><select name="odometer_unit"><option value="mi"' + (b.odometer_unit !== "km" ? " selected" : "") + '>miles</option><option value="km"' + (b.odometer_unit === "km" ? " selected" : "") + ">km</option></select></div>" +
+      (b.id ? '<div><label>Passport code</label><input name="passport_code" maxlength="20" class="mono" value="' + esc(b.passport_code) + '" pattern="EBP-[0-9A-Fa-f]{10}" title="EBP- followed by 10 letters/numbers (0-9, A-F)"></div>' : "") +
+      "</div><datalist id=\"biketypes\"><option>Commuter</option><option>Fat tire</option><option>Folding</option><option>Cruiser</option><option>Cargo</option><option>Trike</option><option>Mountain</option><option>Road</option></datalist>";
+  }
+
+  function vBikes(q) {
+    var term = (q.s || "").toLowerCase();
+    var list = S.bikes.filter(function (b) { return q.archived === "1" || !b.archived_at; }).filter(function (b) {
+      if (!term) return true;
+      return [b.name, b.brand, b.model, b.serial_number, b.passport_code, custName(b.customer_id)].join(" ").toLowerCase().indexOf(term) !== -1;
+    });
+    return '<div class="row" style="margin-bottom:12px"><h1>Bikes</h1><button class="btn ghost" data-action="export" data-what="bikes">Export CSV</button></div>' +
+      '<div class="card"><h2>Add bike</h2><form data-form="addbike">' + bikeFields(null, q.customer) + '<button class="btn lime" type="submit">Save bike</button></form>' +
+      '<p class="small muted">Each bike gets a passport code for its QR label. The label shows the code and bike only, never the owner\'s details.</p></div>' +
+      '<div class="card"><form data-form="bikefilter" class="row" style="justify-content:flex-start"><div style="flex:1 1 260px"><label for="bf">Find</label><input id="bf" name="s" type="search" value="' + esc(q.s || "") + '" placeholder="brand, model, serial, passport, owner"></div>' +
+      '<label class="inline"><input type="checkbox" name="archived"' + (q.archived === "1" ? " checked" : "") + "> Show archived</label></form>" +
+      (list.length ? "<table><thead><tr><th>Bike</th><th>Owner</th><th>Serial</th><th>Passport</th></tr></thead><tbody>" + list.map(function (b) {
+        return '<tr class="click" data-href="#/bike/' + b.id + '"><td><a href="#/bike/' + b.id + '">' + esc(bikeName(b)) + "</a>" + (b.model_year ? " " + esc(b.model_year) : "") + (b.archived_at ? ' <span class="pill e-superseded">archived</span>' : "") +
+          "</td><td>" + esc(custName(b.customer_id)) + '</td><td class="mono small">' + esc(b.serial_number || "") + '</td><td class="mono small">' + esc(b.passport_code) + "</td></tr>";
+      }).join("") + "</tbody></table>" : '<div class="empty">No bikes' + (term ? " match." : " yet.") + "</div>") + "</div>";
+  }
+
+  function vBike(id) {
+    var b = bikeById(id); if (!b) return notFound();
+    var tickets = S.tickets.filter(function (t) { return t.bike_id === id; });
+    return '<div class="row" style="margin-bottom:12px"><h1>' + esc(bikeName(b)) + (b.archived_at ? ' <span class="pill e-superseded">archived</span>' : "") + '</h1><span><a class="btn ghost" href="#/label/' + id + '">Print QR label</a><a class="btn lime" href="#/newticket?bike=' + id + '">+ New ticket</a></span></div>' +
+      '<div class="card"><form data-form="editbike" data-id="' + id + '">' + bikeFields(b) + '<label>Notes</label><textarea name="notes" maxlength="2000">' + esc(b.notes || "") + "</textarea>" +
+      '<button class="btn" type="submit">Save</button> <button class="btn ghost" type="button" data-action="archive" data-table="bikes" data-id="' + id + '" data-on="' + (b.archived_at ? "0" : "1") + '">' + (b.archived_at ? "Restore" : "Archive") + "</button></form></div>" +
+      '<div class="card"><h2>Service history</h2>' + ticketTable(tickets) + "</div>";
+  }
+
+  function vLabel(id) {
+    var b = bikeById(id); if (!b) return notFound();
+    var svg = "";
+    if (window.qrcode) { var qr = window.qrcode(0, "M"); qr.addData(b.passport_code); qr.make(); svg = qr.createSvgTag({ cellSize: 5, margin: 2, scalable: true }); }
+    return '<div class="row no-print" style="margin-bottom:12px"><h1>QR label</h1><span><button class="btn lime" data-action="print">Print label</button><a class="btn ghost" href="#/bike/' + id + '">Back to bike</a></span></div>' +
+      '<p class="no-print muted small">Print on a sticker label and put it somewhere it won\'t wear off (under the top tube or on the frame near the serial). It contains only the passport code.</p>' +
+      '<div class="label"><div style="width:1.6in;margin:0 auto">' + (svg || '<p class="banner err">QR library did not load.</p>') + '</div><div class="code">' + esc(b.passport_code) + '</div><div class="small">' + esc(S.shop.name) + "</div></div>";
+  }
+
+  /* ----- inventory ----- */
+  function vInventory(q) {
+    var term = (q.s || "").toLowerCase();
+    var list = S.items.filter(function (i) { return q.archived === "1" || !i.archived_at; }).filter(function (i) {
+      return !term || [i.name, i.sku, i.supplier].join(" ").toLowerCase().indexOf(term) !== -1;
+    }).filter(function (i) { return q.low !== "1" || L.isLowStock(i); }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+    return '<div class="row" style="margin-bottom:12px"><h1>Inventory</h1><span><button class="btn ghost" data-action="export" data-what="inventory">Export items</button><button class="btn ghost" data-action="export" data-what="movements">Export stock history</button></span></div>' +
+      '<div class="card"><h2>Add stock item</h2><form data-form="additem"><div class="grid3"><div><label>Name *</label><input name="name" maxlength="200" required></div><div><label>SKU</label><input name="sku" maxlength="60"></div>' +
+      '<div><label>Supplier</label><input name="supplier" maxlength="120"></div><div><label>Cost each ($)</label><input name="cost" inputmode="decimal" placeholder="0.00"></div>' +
+      '<div><label>Sale price each ($)</label><input name="sale_price" inputmode="decimal" placeholder="0.00"></div><div><label>Starting quantity</label><input name="qty_on_hand" inputmode="decimal" value="0"></div>' +
+      '<div><label>Reorder when at or below</label><input name="low_stock_threshold" inputmode="decimal" value="0"></div></div><button class="btn lime" type="submit">Save item</button></form></div>' +
+      '<div class="card"><form data-form="invfilter" class="row" style="justify-content:flex-start"><div style="flex:1 1 260px"><label for="if">Find</label><input id="if" name="s" type="search" value="' + esc(q.s || "") + '" placeholder="name, SKU, supplier"></div>' +
+      '<label class="inline"><input type="checkbox" name="low"' + (q.low === "1" ? " checked" : "") + '> Low stock only</label><label class="inline"><input type="checkbox" name="archived"' + (q.archived === "1" ? " checked" : "") + "> Show archived</label></form>" +
+      (list.length ? '<div class="tablewrap"><table><thead><tr><th>Item</th><th>SKU</th><th>Supplier</th><th class=num>Cost</th><th class=num>Price</th><th class=num>On hand</th></tr></thead><tbody>' + list.map(function (i) {
+        return '<tr class="click" data-href="#/item/' + i.id + '"><td><a href="#/item/' + i.id + '">' + esc(i.name) + "</a>" + (i.archived_at ? ' <span class="pill e-superseded">archived</span>' : "") + '</td><td class="mono small">' + esc(i.sku || "") + "</td><td>" + esc(i.supplier || "") +
+          '</td><td class="num">' + money(i.cost) + '</td><td class="num">' + money(i.sale_price) + '</td><td class="num' + (L.isLowStock(i) ? " low" : "") + '">' + qty(i.qty_on_hand) + "</td></tr>";
+      }).join("") + "</tbody></table></div>" : '<div class="empty">No stock items' + (term ? " match." : " yet.") + "</div>") + "</div>";
+  }
+
+  var MV = null;
+  async function loadMovements(itemId) {
+    MV = await run(sb.from("inventory_movements").select("*").eq("inventory_item_id", itemId).order("created_at", { ascending: false }).limit(500));
+  }
+  function vItem(id) {
+    var i = byId(S.items, id); if (!i) return notFound();
+    var REASON = { initial: "Starting count", receive: "Received", adjust: "Count correction", consume: "Used on ticket" };
+    return '<div class="row" style="margin-bottom:12px"><h1>' + esc(i.name) + (i.archived_at ? ' <span class="pill e-superseded">archived</span>' : "") + '</h1><a class="btn ghost" href="#/inventory">Back to inventory</a></div>' +
+      '<div class="grid2"><div class="card"><h2>Details</h2><form data-form="edititem" data-id="' + id + '"><label>Name *</label><input name="name" maxlength="200" value="' + esc(i.name) + '" required>' +
+      '<div class="grid2"><div><label>SKU</label><input name="sku" maxlength="60" value="' + esc(i.sku || "") + '"></div><div><label>Supplier</label><input name="supplier" maxlength="120" value="' + esc(i.supplier || "") + '"></div>' +
+      '<div><label>Cost each ($)</label><input name="cost" inputmode="decimal" value="' + esc(i.cost) + '"></div><div><label>Sale price each ($)</label><input name="sale_price" inputmode="decimal" value="' + esc(i.sale_price) + '"></div>' +
+      '<div><label>Reorder at</label><input name="low_stock_threshold" inputmode="decimal" value="' + esc(i.low_stock_threshold) + '"></div></div>' +
+      '<button class="btn" type="submit">Save</button> <button class="btn ghost" type="button" data-action="archive" data-table="inventory_items" data-id="' + id + '" data-on="' + (i.archived_at ? "0" : "1") + '">' + (i.archived_at ? "Restore" : "Archive") + "</button></form></div>" +
+      '<div class="card"><h2>On hand: <span class="' + (L.isLowStock(i) ? "low" : "") + '" id="onhand">' + qty(i.qty_on_hand) + "</span></h2>" +
+      '<form data-form="receive" data-id="' + id + '"><label>Receive stock (add)</label><div class="row" style="justify-content:flex-start"><input name="qty" inputmode="decimal" style="width:110px" placeholder="Qty" required><input name="note" maxlength="300" style="flex:1 1 160px" placeholder="Note, e.g. PO or invoice #"><button class="btn lime" type="submit">Receive</button></div></form>' +
+      '<form data-form="adjust" data-id="' + id + '"><label>Correct the count (+ or −)</label><div class="row" style="justify-content:flex-start"><input name="qty" inputmode="decimal" style="width:110px" placeholder="e.g. -2" required><input name="note" maxlength="300" style="flex:1 1 160px" placeholder="Reason (required)" required><button class="btn" type="submit">Adjust</button></div></form>' +
+      '<p class="small muted">Counts only change here or when a ticket takes parts, so the history below always adds up.</p></div></div>' +
+      '<div class="card"><h2>Stock history</h2>' + (MV && MV.length ? "<table><thead><tr><th>When</th><th>What</th><th class=num>Change</th><th class=num>After</th><th>Note</th></tr></thead><tbody>" + MV.map(function (m) {
+        var t = m.ticket_id ? byId(S.tickets, m.ticket_id) : null;
+        return "<tr><td class=small>" + when(m.created_at) + "</td><td>" + esc(REASON[m.reason] || m.reason) + (t ? ' <a href="#/ticket/' + t.id + '">#' + t.ticket_number + "</a>" : "") + '</td><td class="num">' + (Number(m.delta) > 0 ? "+" : "") + qty(m.delta) +
+          '</td><td class="num">' + (m.qty_after == null ? "" : qty(m.qty_after)) + "</td><td>" + esc(m.note || "") + "</td></tr>";
+      }).join("") + "</tbody></table>" : '<div class="empty">No stock changes yet.</div>') + "</div>";
+  }
+
+  /* ----- settings ----- */
+  var SET = null;
+  async function loadSettings() {
+    SET = { members: [], code: null };
+    try { SET.members = await rpc("list_shop_members", { p_shop: S.shop.id }); } catch (e) { SET.err = friendly(e); }
+    if (S.role === "owner") { try { SET.code = await rpc("get_join_code", { p_shop: S.shop.id }); } catch (e) {} }
+  }
+  function vSettings() {
+    var owner = S.role === "owner", canEdit = owner || S.role === "manager";
+    var others = S.memberships.filter(function (m) { return m.shop.id !== S.shop.id; });
+    return '<h1 style="margin-bottom:12px">Settings</h1><div class="grid2"><div class="card"><h2>Shop</h2><form data-form="shopsettings"><label for="ss-n">Shop name</label><input id="ss-n" name="name" maxlength="120" value="' + esc(S.shop.name) + '"' + (canEdit ? "" : " disabled") + ">" +
+      '<label for="ss-t">Default sales tax %</label><input id="ss-t" name="pct" inputmode="decimal" value="' + esc(L.rateToPercent(S.shop.default_tax_rate)) + '"' + (canEdit ? "" : " disabled") + ">" +
+      '<p class="small muted">New estimates start with this rate. Check with your accountant which lines are taxable; each estimate line has a Taxable box.</p>' +
+      (canEdit ? '<button class="btn" type="submit">Save</button>' : '<p class="small muted">Only the owner or a manager can change these.</p>') + "</form></div>" +
+      '<div class="card"><h2>Staff</h2>' + (SET && SET.err ? '<p class="banner err">' + esc(SET.err) + "</p>" : "") +
+      "<table><thead><tr><th>Email</th><th>Role</th>" + (owner ? "<th></th>" : "") + "</tr></thead><tbody>" + ((SET && SET.members) || []).map(function (m) {
+        var me = m.user_id === S.user.id;
+        return "<tr><td>" + esc(m.email || m.user_id) + (me ? " (you)" : "") + "</td><td>" + (owner ? '<select data-action-change="role" data-user="' + m.user_id + '" aria-label="Role">' + Object.keys(L.ROLES).map(function (r) {
+          return '<option value="' + r + '"' + (r === m.role ? " selected" : "") + ">" + L.ROLES[r] + "</option>";
+        }).join("") + "</select>" : esc(L.ROLES[m.role] || m.role)) + "</td>" + (owner ? "<td>" + (me ? "" : '<button class="btn ghost small" data-action="removemember" data-user="' + m.user_id + '">Remove</button>') + "</td>" : "") + "</tr>";
+      }).join("") + "</tbody></table>" +
+      (owner ? '<h3>Add staff</h3><p class="small">Staff create their own account, then enter this code. They join as Front desk; change their role above.</p>' +
+        (SET && SET.code ? '<p>Join code: <b class="mono" id="joincode" style="font-size:18px">' + esc(SET.code) + '</b></p><button class="btn ghost small" data-action="newcode">New code</button><button class="btn ghost small" data-action="nocode">Turn off code</button>' :
+          '<button class="btn small" data-action="newcode">Create join code</button>') : "") + "</div></div>" +
+      '<div class="grid2"><div class="card"><h2>Export your data</h2><p class="small muted">CSV files open in Excel, Numbers or Google Sheets.</p>' +
+      ["customers", "bikes", "tickets", "estimates", "inventory", "movements"].map(function (w) { return '<button class="btn ghost small" data-action="export" data-what="' + w + '">' + w[0].toUpperCase() + w.slice(1) + "</button>"; }).join("") +
+      '</div><div class="card"><h2>Shops</h2>' + (others.length ? '<label for="sw">Switch to</label><select id="sw" data-action-change="switchshop"><option value="">Choose…</option>' + others.map(function (m) {
+        return '<option value="' + m.shop.id + '">' + esc(m.shop.name) + (m.shop.is_demo ? " (demo)" : "") + "</option>";
+      }).join("") + "</select>" : "") +
+      '<form data-form="joinshop" class="row" style="justify-content:flex-start;align-items:flex-end"><div style="flex:1 1 180px"><label for="jc2">Join another shop</label><input id="jc2" name="code" maxlength="12" placeholder="12-character code" autocomplete="off" required></div><button class="btn ghost" type="submit">Join</button></form>' +
+      '<p><button class="btn ghost small" data-action="demo">Open a new demo shop</button> <span class="small muted">Practice data, kept apart from real shops.</span></p></div></div>' +
+      '<div class="card"><h2>Account</h2><p>Signed in as <b>' + esc(S.user.email) + '</b></p><button class="btn ghost" data-action="signout">Sign out</button></div>' +
+      '<div class="card"><h2>Not in this build</h2><ul class="small"><li>Customer-facing passport pages and QR sharing: not built yet. QR labels work inside this app only.</li>' +
+      "<li>Real customer approvals, e-signatures, texts and emails: not built. Approvals are staff-recorded pilot entries.</li><li>Photos and file uploads, billing and payments.</li></ul></div>";
+  }
+
+  function notFound() { return '<div class="card"><h1>Not found</h1><p>That record isn\'t in this shop, or it was moved.</p><a class="btn" href="#/dashboard">Dashboard</a></div>'; }
+
+  /* ---------------- render ---------------- */
+  var renderSeq = 0;
+  async function render() {
+    var seq = ++renderSeq;
+    if (!sb) return renderSetup();
+    if (S.recovery) return renderRecovery();
+    if (!S.user) return renderAuth();
+    if (!S.shop) return renderNoShop();
+    if (!S.loaded) { $root.innerHTML = '<div class="loading">Loading shop…</div>'; try { await reload(); } catch (e) { $root.innerHTML = '<div class="auth"><div class="card banner err">' + esc(friendly(e)) + ' <button class="btn" data-action="retry">Try again</button></div></div>'; return; } }
+    var r = route(), body;
+    try {
+      switch (r.name) {
+        case "queue": body = vQueue(r.q); break;
+        case "newticket": body = vNewTicket(r.q); break;
+        case "ticket":
+          setMain(r.name, '<div class="loading">Loading ticket…</div>');
+          if (!(await loadTicket(r.id))) { body = notFound(); break; }
+          if (seq !== renderSeq) return;
+          body = vTicket(); break;
+        case "customers": body = vCustomers(r.q); break;
+        case "customer": body = vCustomer(r.id); break;
+        case "bikes": body = vBikes(r.q); break;
+        case "bike": body = vBike(r.id); break;
+        case "label": body = vLabel(r.id); break;
+        case "inventory": body = vInventory(r.q); break;
+        case "item":
+          setMain(r.name, '<div class="loading">Loading…</div>');
+          await loadMovements(r.id); if (seq !== renderSeq) return;
+          body = vItem(r.id); break;
+        case "settings":
+          setMain(r.name, '<div class="loading">Loading…</div>');
+          await loadSettings(); if (seq !== renderSeq) return;
+          body = vSettings(); break;
+        default: body = vDashboard();
+      }
+    } catch (e) { body = '<div class="card banner err">' + esc(friendly(e)) + ' <button class="btn" data-action="retry">Try again</button></div>'; }
+    if (seq !== renderSeq) return;
+    var focusId = document.activeElement && document.activeElement.id;
+    $root.innerHTML = shell(r.name, body);
+    if (focusId === "scan" || focusId === "q") { var el = document.getElementById(focusId); if (el) { el.focus(); if (el.value) el.setSelectionRange(el.value.length, el.value.length); } }
+    if (r.name === "bikes" || r.name === "customers") { if (r.q.new === "1") { var f = document.querySelector("form[data-form=add" + (r.name === "bikes" ? "bike" : "customer") + "] input, form[data-form=add" + (r.name === "bikes" ? "bike" : "customer") + "] select"); if (f && r.q.customer) { var n = document.querySelector("form[data-form=addbike] [name=brand]"); if (n) n.focus(); } else if (f) f.focus(); } }
+  }
+  function setMain(name, html) { if (document.getElementById("main")) document.getElementById("main").innerHTML = html; else $root.innerHTML = shell(name, html); }
+  async function refresh() { await reload(); await render(); }
+
+  /* ---------------- scanner ---------------- */
+  var scanTimer;
+  function doScan(el) {
+    var v = el.value; el.value = "";
+    if (!v.trim()) return;
+    S.scan = L.resolveScan(v, S);
+    if (S.scan.kind === "ticket") { location.hash = "#/ticket/" + S.scan.ticket.id; }
+    render().then(function () { var s = document.getElementById("scan"); if (s) s.focus(); });
+  }
+  document.addEventListener("keydown", function (e) {
+    var el = e.target;
+    if (el && el.id === "scan" && (e.key === "Enter" || e.key === "Tab")) { e.preventDefault(); clearTimeout(scanTimer); doScan(el); return; }
+    if (e.key === "F2") { var s = document.getElementById("scan"); if (s) { e.preventDefault(); s.focus(); } }
+    if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test((el && el.tagName) || "")) { var q = document.getElementById("q"); if (q) { e.preventDefault(); q.focus(); } }
+  });
+  // Scanners without an Enter suffix: resolve once typing stops on something code-shaped.
+  document.addEventListener("input", function (e) {
+    var el = e.target; if (!el || el.id !== "scan") return;
+    clearTimeout(scanTimer);
+    if (/EBP-[0-9A-F]{10}/i.test(el.value)) scanTimer = setTimeout(function () { doScan(el); }, 250);
+  });
+
+  /* ---------------- actions ---------------- */
+  var busy = false;
+  async function act(fn, okMsg) {
+    if (busy) return; busy = true;
+    try { await fn(); if (okMsg) toast(okMsg); } catch (e) { toast(friendly(e), true); } finally { busy = false; }
+  }
+  function num(s, label, allowNeg) {
+    var c = L.toCents(s);
+    if (!Number.isFinite(c) || (!allowNeg && c < 0)) throw new Error(label + " must be a number" + (allowNeg ? "" : " (0 or more)") + " with up to 2 decimals.");
+    return c / 100;
+  }
+
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest("[data-action]");
+    if (!a) {
+      var row = e.target.closest("tr[data-href]");
+      if (row && !e.target.closest("a,button,input,select")) location.hash = row.getAttribute("data-href");
+      return;
+    }
+    var k = a.getAttribute("data-action"), id = a.getAttribute("data-id");
+    switch (k) {
+      case "signup": return act(async function () {
+        var f = a.form; if (!f.reportValidity()) return;
+        var r = await sb.auth.signUp({ email: val(f, "email"), password: f.elements.password.value, options: { emailRedirectTo: location.origin + location.pathname } });
+        if (r.error) throw r.error;
+        if (r.data.session) { S.user = r.data.session.user; await loadMemberships(); await render(); }
+        else document.getElementById("authmsg").textContent = "Account created. Check your email for the confirmation link, then sign in.";
+      });
+      case "reset": return act(async function () {
+        var em = a.form.elements.email.value.trim(); if (!em) throw new Error("Type your email first.");
+        var r = await sb.auth.resetPasswordForEmail(em, { redirectTo: location.origin + location.pathname }); if (r.error) throw r.error;
+        document.getElementById("authmsg").textContent = "If that email has an account, a reset link is on its way.";
+      });
+      case "signout": return act(async function () { await sb.auth.signOut(); S.user = null; S.shop = null; S.loaded = false; S.scan = null; try { localStorage.removeItem("ebp.shop"); } catch (x) {} location.hash = ""; render(); });
+      case "demo": return act(async function () { var s = await rpc("create_demo_shop"); await loadMemberships(); await useShop(s); location.hash = "#/dashboard"; await render(); }, "Demo shop opened.");
+      case "retry": S.loaded = false; return render();
+      case "clearscan": S.scan = null; return render();
+      case "print": return window.print();
+      case "status": return act(async function () {
+        var to = a.getAttribute("data-status"), note = (document.getElementById("st-note") || {}).value || null;
+        if (to === "cancelled" && !confirm("Cancel ticket #" + T.ticket.ticket_number + "?")) return;
+        if (to === "completed") {
+          var pend = L.pendingDeductions(T.usage);
+          if (pend.length && confirm(pend.length + " planned part(s) haven't been taken from stock. Take them out of stock now?")) {
+            await rpc("consume_ticket_parts", { p_ticket: T.id });
+          }
+        }
+        await rpc("set_ticket_status", { p_ticket: T.id, p_status: to, p_note: note });
+        await refresh();
+      }, "Status updated.");
+      case "newversion": return act(async function () { await rpc("create_estimate_version", { p_ticket: T.id, p_change_order: null, p_copy_from: null }); await render(); });
+      case "newcoversion": return act(async function () { await rpc("create_estimate_version", { p_ticket: T.id, p_change_order: a.getAttribute("data-co"), p_copy_from: null }); await render(); });
+      case "delline": return act(async function () { await run(sb.from("estimate_items").delete().eq("id", id)); await render(); });
+      case "submit": return act(async function () {
+        if (!confirm("Lock this version? After this the lines can't be edited; you'd start a new version instead.")) return;
+        await rpc("submit_estimate", { p_version: id }); await refresh();
+      }, "Estimate locked and marked as sent.");
+      case "consume": return act(async function () { await rpc("consume_part_usage", { p_usage: id }); await refresh(); }, "Taken from stock.");
+      case "consumeall": return act(async function () { var n = await rpc("consume_ticket_parts", { p_ticket: T.id }); await refresh(); toast(n + " part line(s) taken from stock."); });
+      case "removepart": return act(async function () { await rpc("remove_part_usage", { p_usage: id }); await render(); });
+      case "archive": return act(async function () {
+        var on = a.getAttribute("data-on") === "1", table = a.getAttribute("data-table");
+        if (on && !confirm("Archive this record? It will be hidden from lists but kept, and you can restore it later.")) return;
+        await run(sb.from(table).update({ archived_at: on ? new Date().toISOString() : null }).eq("id", id));
+        await refresh();
+      }, "Saved.");
+      case "newcode": return act(async function () { await rpc("regenerate_join_code", { p_shop: S.shop.id }); await render(); }, "New join code created. The old one no longer works.");
+      case "nocode": return act(async function () { await rpc("disable_join_code", { p_shop: S.shop.id }); await render(); }, "Join code turned off.");
+      case "removemember": return act(async function () { if (!confirm("Remove this person from the shop?")) return; await rpc("remove_member", { p_shop: S.shop.id, p_user: a.getAttribute("data-user") }); await render(); }, "Removed.");
+      case "export": return act(async function () { await exportCSV(a.getAttribute("data-what")); });
+      case "export-queue": return act(async function () { exportTickets(queueList(route().q).list, "queue"); });
+    }
+  });
+
+  document.addEventListener("change", function (e) {
+    var el = e.target;
+    var k = el.getAttribute("data-action-change");
+    var form = el.form && el.form.getAttribute("data-form");
+    if (form === "queuefilter" || form === "custfilter" || form === "bikefilter" || form === "invfilter") { if (el.type !== "search") applyFilter(el.form); return; }
+    if (!k) return;
+    if (k === "pickcustomer") { location.hash = "#/newticket?customer=" + el.value; return; }
+    if (k === "linestock") {
+      var opt = el.selectedOptions[0], f = el.form;
+      if (el.value) { f.elements.kind.value = "part"; f.elements.description.value = opt.textContent.split(" · ")[0]; f.elements.unit_price.value = opt.getAttribute("data-price"); f.elements.taxable.checked = true; }
+      return;
+    }
+    if (k === "linekind") { el.form.elements.taxable.checked = el.value !== "labor"; if (el.value !== "part") el.form.elements.inventory_item_id.value = ""; return; }
+    if (k === "switchshop" && el.value) { return act(async function () { await useShop(el.value); location.hash = "#/dashboard"; await render(); }); }
+    if (k === "role") { return act(async function () { await rpc("set_member_role", { p_shop: S.shop.id, p_user: el.getAttribute("data-user"), p_role: el.value }); await render(); }, "Role updated."); }
+  });
+
+  function applyFilter(f) {
+    var name = { queuefilter: "queue", custfilter: "customers", bikefilter: "bikes", invfilter: "inventory" }[f.getAttribute("data-form")];
+    var p = [];
+    Array.prototype.forEach.call(f.elements, function (el) {
+      if (!el.name) return;
+      if (el.type === "checkbox") { if (el.checked) p.push(el.name + "=1"); }
+      else if (el.value) p.push(el.name + "=" + encodeURIComponent(el.value));
+    });
+    var h = "#/" + name + (p.length ? "?" + p.join("&") : "");
+    if (location.hash !== h) history.replaceState(null, "", h);
+    render().then(function () {
+      var again = document.querySelector("form[data-form=" + f.getAttribute("data-form") + "] input[type=search]");
+      if (again && document.activeElement !== again && f.querySelector("input[type=search]") === document.activeElement) { again.focus(); }
+    });
+  }
+  var filterTimer;
+  document.addEventListener("input", function (e) {
+    var el = e.target; var f = el.form && el.form.getAttribute("data-form");
+    if (el.type === "search" && /filter$/.test(f || "")) {
+      clearTimeout(filterTimer);
+      filterTimer = setTimeout(function () {
+        var pos = el.selectionStart, form = el.form, fname = f;
+        var p = [];
+        Array.prototype.forEach.call(form.elements, function (x) { if (!x.name) return; if (x.type === "checkbox") { if (x.checked) p.push(x.name + "=1"); } else if (x.value) p.push(x.name + "=" + encodeURIComponent(x.value)); });
+        var name = { queuefilter: "queue", custfilter: "customers", bikefilter: "bikes", invfilter: "inventory" }[fname];
+        history.replaceState(null, "", "#/" + name + (p.length ? "?" + p.join("&") : ""));
+        render().then(function () { var again = document.querySelector("form[data-form=" + fname + "] input[type=search]"); if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (x) {} } });
+      }, 220);
+    }
+  });
+
+  document.addEventListener("submit", function (e) {
+    var f = e.target, k = f.getAttribute("data-form");
+    if (!k) return;
+    e.preventDefault();
+    var id = f.getAttribute("data-id");
+    switch (k) {
+      case "signin": return act(async function () {
+        var r = await sb.auth.signInWithPassword({ email: val(f, "email"), password: f.elements.password.value });
+        if (r.error) throw r.error;
+        S.user = r.data.user; await loadMemberships(); if (!location.hash) location.hash = "#/dashboard"; await render();
+      });
+      case "newpass": return act(async function () {
+        var r = await sb.auth.updateUser({ password: f.elements.password.value }); if (r.error) throw r.error;
+        S.recovery = false; history.replaceState(null, "", location.pathname + "#/dashboard"); S.user = r.data.user; await loadMemberships(); await render();
+      }, "Password saved.");
+      case "createshop": return act(async function () { var s = await rpc("create_shop_workspace", { shop_name: val(f, "name") }); await loadMemberships(); await useShop(s); location.hash = "#/dashboard"; await render(); }, "Shop created.");
+      case "joinshop": return act(async function () { var s = await rpc("join_shop_with_code", { p_code: val(f, "code").toUpperCase() }); await loadMemberships(); await useShop(s); location.hash = "#/dashboard"; await render(); }, "You joined the shop.");
+      case "search": { var q = val(f, "q"); return go("#/queue" + (q ? "?q=" + encodeURIComponent(q) : "")); }
+      case "queuefilter": case "custfilter": case "bikefilter": case "invfilter": return applyFilter(f);
+      case "newticket": return act(async function () {
+        var bike = bikeById(val(f, "bike_id")); if (!bike) throw new Error("Choose a bike.");
+        var rows = await run(sb.from("repair_tickets").insert({ shop_id: S.shop.id, customer_id: bike.customer_id, bike_id: bike.id, complaint: val(f, "complaint"),
+          intake_condition: val(f, "intake_condition") || null, safety_flag: val(f, "safety_flag"), priority: val(f, "rush") ? "rush" : "normal" }).select());
+        await reload(); S.scan = null; location.hash = "#/ticket/" + rows[0].id;
+      }, "Bike checked in.");
+      case "ticketdetails": return act(async function () {
+        await run(sb.from("repair_tickets").update({ complaint: val(f, "complaint"), intake_condition: val(f, "intake_condition") || null, safety_flag: val(f, "safety_flag"), priority: val(f, "rush") ? "rush" : "normal" }).eq("id", T.id));
+        await refresh();
+      }, "Saved.");
+      case "inspection": return act(async function () {
+        await rpc("save_inspection", { p_ticket: T.id, p_findings: f.elements.findings.value });
+        if (T.ticket.status === "checked_in" && confirm("Move the ticket to Inspection?")) await rpc("set_ticket_status", { p_ticket: T.id, p_status: "inspection", p_note: null });
+        await refresh();
+      }, "Findings saved.");
+      case "addline": return act(async function () {
+        var q = num(val(f, "qty"), "Quantity"); if (q <= 0) throw new Error("Quantity must be more than zero.");
+        var price = num(val(f, "unit_price"), "Price");
+        await run(sb.from("estimate_items").insert({ shop_id: S.shop.id, estimate_version_id: f.getAttribute("data-version"), kind: val(f, "kind"), description: val(f, "description"),
+          inventory_item_id: val(f, "inventory_item_id") || null, qty: q, unit_price: price, taxable: val(f, "taxable"), sort: itemsOf(f.getAttribute("data-version")).length + 1 }));
+        await render();
+      });
+      case "taxrate": return act(async function () {
+        var r = L.percentToRate(val(f, "pct")); if (r == null) throw new Error("Enter the tax rate as a percent, like 6.5");
+        await rpc("set_estimate_tax_rate", { p_version: f.getAttribute("data-version"), p_rate: Number(r) }); await render();
+      }, "Tax rate set.");
+      case "decision": return act(async function () {
+        var d = (e.submitter && e.submitter.value) || "approved";
+        var label = { approved: "approval", declined: "decline", change_requested: "request for changes" }[d];
+        if (!confirm("Record the customer's " + label + " for this version? This is kept permanently in the ticket history.")) return;
+        await rpc("record_approval", { p_version: f.getAttribute("data-version"), p_decision: d, p_note: val(f, "note") || null });
+        await refresh();
+      }, "Decision recorded.");
+      case "newco": return act(async function () { await rpc("create_change_order", { p_ticket: T.id, p_reason: val(f, "reason") }); await render(); }, "Change order added. Add its lines below.");
+      case "addpart": return act(async function () {
+        var q = num(val(f, "qty"), "Quantity"); if (q <= 0) throw new Error("Quantity must be more than zero.");
+        await rpc("add_part_usage", { p_ticket: T.id, p_item: val(f, "item"), p_qty: q }); await render();
+      }, "Part added (planned).");
+      case "note": return act(async function () {
+        await run(sb.from("ticket_activity_log").insert({ shop_id: S.shop.id, ticket_id: T.id, actor_id: S.user.id, action: "note", detail: { text: val(f, "note") } }));
+        await render();
+      }, "Note added.");
+      case "addcustomer": return act(async function () {
+        var rows = await run(sb.from("customers").insert({ shop_id: S.shop.id, name: val(f, "name"), phone: val(f, "phone") || null, email: val(f, "email") || null }).select());
+        await reload(); location.hash = "#/customer/" + rows[0].id;
+      }, "Customer saved.");
+      case "editcustomer": return act(async function () {
+        await run(sb.from("customers").update({ name: val(f, "name"), phone: val(f, "phone") || null, email: val(f, "email") || null, notes: val(f, "notes") || null }).eq("id", id)); await refresh();
+      }, "Saved.");
+      case "addbike": case "editbike": return act(async function () {
+        var brand = val(f, "brand"), model = val(f, "model");
+        if (!brand && !model) throw new Error("Enter at least a brand or a model.");
+        var odo = val(f, "odometer");
+        var row = { customer_id: val(f, "customer_id"), brand: brand || null, model: model || null, name: [brand, model].filter(Boolean).join(" "),
+          model_year: val(f, "model_year") || null, bike_type: val(f, "bike_type") || null, serial_number: val(f, "serial_number") || null,
+          odometer: odo === "" ? null : num(odo, "Odometer"), odometer_unit: val(f, "odometer_unit") };
+        if (k === "editbike") {
+          row.notes = val(f, "notes") || null;
+          var pc = val(f, "passport_code").toUpperCase(); if (pc) row.passport_code = pc;
+          await run(sb.from("bikes").update(row).eq("id", id)); await refresh();
+        } else {
+          row.shop_id = S.shop.id;
+          var rows = await run(sb.from("bikes").insert(row).select());
+          await reload(); location.hash = "#/bike/" + rows[0].id;
+        }
+      }, "Bike saved.");
+      case "additem": return act(async function () {
+        var rows = await run(sb.from("inventory_items").insert({ shop_id: S.shop.id, name: val(f, "name"), sku: val(f, "sku") || null, supplier: val(f, "supplier") || null,
+          cost: num(val(f, "cost") || "0", "Cost"), sale_price: num(val(f, "sale_price") || "0", "Sale price"), qty_on_hand: num(val(f, "qty_on_hand") || "0", "Starting quantity"),
+          low_stock_threshold: num(val(f, "low_stock_threshold") || "0", "Reorder level") }).select());
+        await reload(); location.hash = "#/item/" + rows[0].id;
+      }, "Stock item saved.");
+      case "edititem": return act(async function () {
+        await run(sb.from("inventory_items").update({ name: val(f, "name"), sku: val(f, "sku") || null, supplier: val(f, "supplier") || null,
+          cost: num(val(f, "cost") || "0", "Cost"), sale_price: num(val(f, "sale_price") || "0", "Sale price"), low_stock_threshold: num(val(f, "low_stock_threshold") || "0", "Reorder level") }).eq("id", id));
+        await refresh();
+      }, "Saved.");
+      case "receive": case "adjust": return act(async function () {
+        var q = num(val(f, "qty"), "Quantity", k === "adjust"); if (q === 0) throw new Error("Enter a quantity.");
+        await rpc("adjust_inventory", { p_item: id, p_delta: q, p_reason: k, p_note: val(f, "note") || null }); await refresh();
+      }, k === "receive" ? "Stock received." : "Count corrected.");
+      case "shopsettings": return act(async function () {
+        var r = L.percentToRate(val(f, "pct")); if (r == null) throw new Error("Enter the tax rate as a percent, like 6.5");
+        await rpc("update_shop_settings", { p_shop: S.shop.id, p_name: val(f, "name"), p_tax_rate: Number(r) });
+        await loadMemberships(); await render();
+      }, "Shop settings saved.");
+    }
+  });
+
+  /* ---------------- CSV export ---------------- */
+  function exportTickets(list, name) {
+    download("tickets-" + name + "-" + stamp() + ".csv", L.toCSV(list, [
+      { label: "Ticket", key: "ticket_number" }, { label: "Status", get: function (t) { return L.statusLabel(t.status); } },
+      { label: "Safety flag", get: function (t) { return t.safety_flag ? "yes" : ""; } }, { label: "Priority", key: "priority" },
+      { label: "Customer", get: function (t) { return custName(t.customer_id); } }, { label: "Phone", get: function (t) { var c = byId(S.customers, t.customer_id); return c ? c.phone : ""; } },
+      { label: "Bike", get: function (t) { return bikeName(bikeById(t.bike_id)); } }, { label: "Serial", get: function (t) { var b = bikeById(t.bike_id); return b ? b.serial_number : ""; } },
+      { label: "Complaint", key: "complaint" }, { label: "Condition at drop-off", key: "intake_condition" },
+      { label: "Checked in", key: "created_at" }, { label: "Updated", key: "updated_at" }, { label: "Completed", key: "completed_at" }, { label: "Archived", key: "archived_at" }
+    ]));
+  }
+  async function exportCSV(what) {
+    if (what === "tickets") return exportTickets(S.tickets, "all");
+    if (what === "customers") return download("customers-" + stamp() + ".csv", L.toCSV(S.customers, [
+      { label: "Name", key: "name" }, { label: "Phone", key: "phone" }, { label: "Email", key: "email" }, { label: "Notes", key: "notes" }, { label: "Added", key: "created_at" }, { label: "Archived", key: "archived_at" }]));
+    if (what === "bikes") return download("bikes-" + stamp() + ".csv", L.toCSV(S.bikes, [
+      { label: "Passport code", key: "passport_code" }, { label: "Owner", get: function (b) { return custName(b.customer_id); } }, { label: "Brand", key: "brand" }, { label: "Model", key: "model" },
+      { label: "Year", key: "model_year" }, { label: "Type", key: "bike_type" }, { label: "Serial", key: "serial_number" }, { label: "Odometer", key: "odometer" }, { label: "Units", key: "odometer_unit" },
+      { label: "Notes", key: "notes" }, { label: "Added", key: "created_at" }, { label: "Archived", key: "archived_at" }]));
+    if (what === "inventory") return download("inventory-" + stamp() + ".csv", L.toCSV(S.items, [
+      { label: "Name", key: "name" }, { label: "SKU", key: "sku" }, { label: "Supplier", key: "supplier" }, { label: "Cost", key: "cost" }, { label: "Sale price", key: "sale_price" },
+      { label: "On hand", key: "qty_on_hand" }, { label: "Reorder at", key: "low_stock_threshold" }, { label: "Archived", key: "archived_at" }]));
+    if (what === "movements") {
+      var mv = await fetchAll("inventory_movements");
+      return download("stock-history-" + stamp() + ".csv", L.toCSV(mv, [
+        { label: "When", key: "created_at" }, { label: "Item", get: function (m) { var i = byId(S.items, m.inventory_item_id); return i ? i.name : m.inventory_item_id; } },
+        { label: "SKU", get: function (m) { var i = byId(S.items, m.inventory_item_id); return i ? i.sku : ""; } }, { label: "Reason", key: "reason" }, { label: "Change", key: "delta" },
+        { label: "On hand after", key: "qty_after" }, { label: "Ticket", get: function (m) { var t = m.ticket_id ? byId(S.tickets, m.ticket_id) : null; return t ? t.ticket_number : ""; } }, { label: "Note", key: "note" }]));
+    }
+    if (what === "estimates") {
+      var vs = await fetchAll("estimate_versions"), its = await fetchAll("estimate_items");
+      var vmap = {}; vs.forEach(function (v) { vmap[v.id] = v; });
+      return download("estimate-lines-" + stamp() + ".csv", L.toCSV(its.filter(function (i) { return vmap[i.estimate_version_id]; }), [
+        { label: "Ticket", get: function (i) { var t = byId(S.tickets, vmap[i.estimate_version_id].ticket_id); return t ? t.ticket_number : ""; } },
+        { label: "Version", get: function (i) { return vmap[i.estimate_version_id].version_no; } }, { label: "Kind", get: function (i) { return vmap[i.estimate_version_id].kind; } },
+        { label: "Version status", get: function (i) { return vmap[i.estimate_version_id].status; } }, { label: "Line type", key: "kind" }, { label: "Description", key: "description" },
+        { label: "Qty", key: "qty" }, { label: "Price each", key: "unit_price" }, { label: "Taxable", get: function (i) { return i.taxable ? "yes" : "no"; } },
+        { label: "Line amount", get: function (i) { return (L.lineCents(i.qty, i.unit_price) / 100).toFixed(2); } }]));
+    }
+  }
+
+  boot().catch(function (e) { $root.innerHTML = '<div class="auth"><div class="card banner err">' + esc(friendly(e)) + "</div></div>"; });
+})();

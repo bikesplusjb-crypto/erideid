@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>eRideID — Shop software for e-bike repair</title>
+<meta name="description" content="eRideID is repair-shop software for e-bikes: counter check-in, estimates that lock, approvals on record, parts and stock, and a QR ID on every bike so its service history is one scan away.">
+<link rel="canonical" href="https://erideid.com/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="eRideID — Service records that follow the bike">
+<meta property="og:description" content="Shop software for e-bike repair: check-in, estimates, approvals, parts and a QR ID on every bike.">
+<meta property="og:url" content="https://erideid.com/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0B1B2B;--ink2:#2B3A4A;--muted:#5B6776;--line:#E2E7EC;--wash:#F5F8FA;--teal:#2CC9B9;--teal-dk:#0E8A7E;--teal-bg:#E7FAF7;--amber:#B26B00;--amber-bg:#FFF4DE;
+  --f-head:'Space Grotesk',system-ui,sans-serif;--f-body:'Inter',system-ui,sans-serif;--gut:clamp(18px,4vw,40px)}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:var(--f-body);color:var(--ink);background:#fff;font-size:17px;line-height:1.6;-webkit-font-smoothing:antialiased}
+a{color:var(--teal-dk)}
+h1,h2,h3{font-family:var(--f-head);letter-spacing:-.02em;line-height:1.1;margin:0}
+.wrap{max-width:1160px;margin:0 auto;padding:0 var(--gut)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:10px;padding:13px 20px;font-weight:600;font-size:16px;text-decoration:none;border:0;cursor:pointer;font-family:inherit}
+.btn.primary{background:var(--ink);color:#fff}.btn.primary:hover{background:#1C3550}
+.btn.teal{background:var(--teal);color:var(--ink)}.btn.teal:hover{background:#22B5A6}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid #C7D0D8}.btn.ghost:hover{border-color:var(--ink)}
+.eyebrow{font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--teal-dk);margin:0 0 12px}
+
+/* header */
+.hdr{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.92);backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--line)}
+.hdr .bar{display:flex;align-items:center;gap:18px;height:66px}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);margin-right:auto}
+.logo img{width:34px;height:34px}
+.logo b{font-family:var(--f-head);font-size:21px;letter-spacing:-.02em}
+.logo b span{color:var(--teal-dk)}
+.nav{display:none;gap:26px;font-size:15px;font-weight:500}
+.nav a{color:var(--ink2);text-decoration:none}.nav a:hover{color:var(--ink)}
+@media(min-width:900px){.nav{display:flex}}
+.hdr .btn{padding:9px 15px;font-size:14.5px}
+
+/* hero */
+.hero{padding:clamp(46px,8vw,96px) 0 clamp(40px,6vw,72px);background:linear-gradient(180deg,#F2FBFA 0%,#fff 70%)}
+.hero .grid{display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(28px,5vw,64px);align-items:center}
+.hero h1{font-size:clamp(38px,6vw,64px)}
+.hero h1 em{font-style:normal;color:var(--teal-dk)}
+.hero p.lead{font-size:clamp(18px,2vw,20px);color:var(--ink2);margin:20px 0 28px;max-width:34em}
+.hero .ctas{display:flex;gap:12px;flex-wrap:wrap}
+.hero .note{font-size:14px;color:var(--muted);margin-top:18px}
+@media(max-width:900px){.hero .grid{grid-template-columns:1fr}}
+
+/* mock ticket (pure HTML, illustrative) */
+.mock{position:relative;padding-bottom:40px}
+.ticket{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 24px 60px -24px rgba(11,27,43,.28);padding:20px;max-width:470px;margin-left:auto}
+.ticket .top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
+.ticket .num{font-family:var(--f-head);font-weight:700;font-size:20px}
+.pill{display:inline-block;border-radius:30px;padding:3px 10px;font-size:12px;font-weight:700}
+.pill.ready{background:var(--teal);color:var(--ink)}.pill.ok{background:#E6F5E9;color:#226B33}.pill.safe{background:#B3300F;color:#fff;border-radius:5px}
+.ticket .kv{display:grid;grid-template-columns:96px 1fr;gap:4px 10px;font-size:14px;color:var(--ink2);padding-bottom:12px;border-bottom:1px solid var(--line)}
+.ticket .kv div:nth-child(odd){color:var(--muted)}
+.ticket table{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}
+.ticket td{padding:6px 0;border-bottom:1px dashed var(--line)}
+.ticket td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.ticket tr.total td{border:0;font-weight:700;padding-top:10px}
+.ticket .appr{margin-top:10px;font-size:13px;color:var(--muted)}
+.tag{position:absolute;left:0;bottom:-58px;background:var(--ink);color:#fff;border-radius:14px;padding:14px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 18px 40px -18px rgba(11,27,43,.6)}
+.tag .qr{width:56px;height:56px;background:#fff;border-radius:6px;padding:5px;display:grid;grid-template-columns:repeat(7,1fr);gap:1px}
+.tag .qr i{background:var(--ink);border-radius:1px}.tag .qr i.o{background:transparent}
+.tag small{display:block;color:#9FB2C4;font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+.tag b{font-family:ui-monospace,Menlo,monospace;font-size:15px;letter-spacing:.04em}
+@media(max-width:900px){.ticket{margin:0 auto}.tag{left:8px}}
+
+/* sections */
+section{padding:clamp(56px,8vw,96px) 0}
+.sec-h{max-width:720px;margin-bottom:40px}
+.sec-h h2{font-size:clamp(30px,4vw,42px)}
+.sec-h p{color:var(--ink2);margin:14px 0 0;font-size:18px}
+.proof{padding:22px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:#fff}
+.proof .wrap{display:flex;gap:14px 34px;flex-wrap:wrap;align-items:center;justify-content:center;color:var(--ink2);font-size:15px}
+.proof b{color:var(--ink)}
+.features{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.feat{border:1px solid var(--line);border-radius:14px;padding:22px;background:#fff}
+.feat .ico{width:42px;height:42px;border-radius:10px;background:var(--teal-bg);display:grid;place-items:center;margin-bottom:14px}
+.feat .ico svg{width:22px;height:22px;stroke:var(--teal-dk);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.feat h3{font-size:19px;margin-bottom:6px}
+.feat p{margin:0;color:var(--ink2);font-size:15.5px}
+@media(max-width:900px){.features{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.features{grid-template-columns:1fr}}
+.alt{background:var(--wash)}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;counter-reset:s}
+.step{background:#fff;border-radius:14px;padding:24px;border:1px solid var(--line)}
+.step:before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--ink);color:#fff;font-weight:700;font-family:var(--f-head);margin-bottom:14px}
+.step h3{font-size:20px;margin-bottom:6px}.step p{margin:0;color:var(--ink2);font-size:15.5px}
+@media(max-width:900px){.steps{grid-template-columns:1fr}}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:clamp(28px,5vw,64px);align-items:start}
+.split ul{margin:0;padding:0;list-style:none}
+.split li{padding:12px 0 12px 32px;border-bottom:1px solid var(--line);position:relative;color:var(--ink2)}
+.split li:before{content:"";position:absolute;left:0;top:17px;width:18px;height:18px;border-radius:50%;background:var(--teal-bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3 3 7-7' fill='none' stroke='%230E8A7E' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/14px no-repeat}
+.split li b{color:var(--ink)}
+@media(max-width:900px){.split{grid-template-columns:1fr}}
+.callout{background:var(--ink);color:#DCE6EF;border-radius:18px;padding:clamp(24px,4vw,40px)}
+.callout h3{color:#fff;font-size:24px;margin-bottom:10px}
+.callout p{margin:0 0 12px}.callout p:last-child{margin:0}
+.callout .src{font-size:13px;color:#8FA3B6}
+.roadmap{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.road{border:1px dashed #BFCAD4;border-radius:14px;padding:20px;background:#fff}
+.road .pill{background:var(--amber-bg);color:var(--amber);margin-bottom:10px}
+.road h3{font-size:18px;margin-bottom:6px}.road p{margin:0;color:var(--ink2);font-size:15px}
+@media(max-width:900px){.roadmap{grid-template-columns:1fr}}
+.faq details{border-bottom:1px solid var(--line);padding:16px 0}
+.faq summary{cursor:pointer;font-weight:600;font-size:17px;list-style:none;display:flex;justify-content:space-between;gap:12px}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary:after{content:"+";font-size:22px;line-height:1;color:var(--teal-dk)}
+.faq details[open] summary:after{content:"–"}
+.faq p{color:var(--ink2);margin:10px 0 0}
+
+/* form */
+.formcard{background:#fff;border:1px solid var(--line);border-radius:18px;padding:clamp(22px,4vw,36px);box-shadow:0 20px 50px -30px rgba(11,27,43,.3)}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px}
+.formgrid .full{grid-column:1/-1}
+label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
+input,select,textarea{width:100%;font:inherit;font-size:16px;padding:11px 12px;border:1px solid #C7D0D8;border-radius:9px;background:#fff;color:var(--ink)}
+textarea{min-height:96px;resize:vertical}
+input:focus,select:focus,textarea:focus,.btn:focus-visible{outline:3px solid #A6EDE4;outline-offset:1px;border-color:var(--teal-dk)}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.formmsg{margin-top:14px;font-size:15px;border-radius:9px;padding:0}
+.formmsg.ok{background:#E6F5E9;color:#1E5E2C;padding:12px 14px}
+.formmsg.err{background:#FDECE7;color:#8A2A0F;padding:12px 14px}
+@media(max-width:640px){.formgrid{grid-template-columns:1fr}}
+
+footer{background:var(--ink);color:#9FB2C4;padding:44px 0;font-size:14.5px}
+footer .wrap{display:flex;gap:18px 30px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+footer a{color:#DCE6EF;text-decoration:none}footer a:hover{text-decoration:underline}
+footer .links{display:flex;gap:20px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+
+<header class="hdr">
+  <div class="wrap bar">
+    <a class="logo" href="./" aria-label="eRideID home"><img src="favicon.svg" alt=""><b>eRide<span>ID</span></b></a>
+    <nav class="nav" aria-label="Main">
+      <a href="#features">Features</a><a href="#how">How it works</a><a href="#security">Your data</a><a href="#faq">FAQ</a>
+    </nav>
+    <a class="btn ghost" href="app/">Staff sign in</a>
+    <a class="btn primary" href="#request">Request access</a>
+  </div>
+</header>
+
+<main>
+<section class="hero">
+  <div class="wrap grid">
+    <div>
+      <p class="eyebrow">Shop software for e-bike repair</p>
+      <h1>Service records that <em>follow the bike.</em></h1>
+      <p class="lead">eRideID runs your repair counter: check-in, estimates that lock, customer approvals on record, parts and stock. Every bike gets a QR ID, so its full service history is one scan away.</p>
+      <div class="ctas">
+        <a class="btn teal" href="#request">Request early access</a>
+        <a class="btn ghost" href="#how">See how it works</a>
+      </div>
+      <p class="note">Works in any browser on the counter computer, a tablet or a phone. Nothing to install.</p>
+    </div>
+    <div class="mock" aria-hidden="true">
+      <div class="ticket">
+        <div class="top"><span class="num">Ticket #128</span><span><span class="pill safe">SAFETY</span> <span class="pill ready">Ready for pickup</span></span></div>
+        <div class="kv">
+          <div>Bike</div><div>Cargo e-bike, 2025</div>
+          <div>Complaint</div><div>Brakes squeal, weak stopping</div>
+          <div>Inspection</div><div>Pads at 1 mm front and rear</div>
+        </div>
+        <table>
+          <tr><td>Disc brake pads × 2</td><td>$49.98</td></tr>
+          <tr><td>Labor: replace and bed in</td><td>$45.00</td></tr>
+          <tr><td>Tax (parts)</td><td>$3.25</td></tr>
+          <tr class="total"><td>Total</td><td>$98.23</td></tr>
+        </table>
+        <div class="appr"><span class="pill ok">Approved</span> version 2, recorded 2:15 pm</div>
+      </div>
+      <div class="tag">
+        <div class="qr">
+          <i></i><i></i><i></i><i class="o"></i><i></i><i></i><i></i>
+          <i></i><i class="o"></i><i></i><i></i><i class="o"></i><i class="o"></i><i></i>
+          <i></i><i></i><i></i><i class="o"></i><i></i><i></i><i></i>
+          <i class="o"></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i class="o"></i>
+          <i></i><i></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i>
+          <i></i><i class="o"></i><i></i><i></i><i class="o"></i><i></i><i></i>
+          <i></i><i></i><i></i><i class="o"></i><i></i><i></i><i class="o"></i>
+        </div>
+        <div><small>Bike ID</small><b>EBP-4F2A9C17D0</b></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="proof"><div class="wrap">
+  <span><b>Built inside a working e-bike repair shop</b> on Florida's Treasure Coast</span>
+  <span>Now in pilot</span>
+  <span>Any brand, any motor system</span>
+</div></div>
+
+<section id="features">
+  <div class="wrap">
+    <div class="sec-h">
+      <p class="eyebrow">Features</p>
+      <h2>Everything at the counter, nothing you don't use.</h2>
+      <p>Built for how independent shops actually work: busy counters, phone approvals, parts on the shelf and customers who want to know what was done.</p>
+    </div>
+    <div class="features">
+      <div class="feat"><div class="ico"><svg viewBox="0 0 24 24"><path d="M9 3h6l1 2h3v16H5V5h3z"/><path d="M9 12h6M9 16h4"/></svg></div>
+        <h3>Counter check-in</h3><p>Customer, bike, complaint and drop-off condition in one short form. Flag safety concerns so they stand out in the queue.</p></div>
+      <div class="feat"><div class="ico"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></div>
+        <h3>Estimates that lock</h3><p>Parts, labor and tax add up for you. Once sent, a version is locked; changes become a new version, and the old one stays on record.</p></div>
+      <div class="feat"><div class="ico"><svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg></div>
+        <h3>Approvals on record</h3><p>Record the customer's yes, no or "change it", with a note and a timestamp, tied to the exact estimate version they agreed to.</p></div>
+      <div class="feat"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div>
+        <h3>Change orders</h3><p>Found more work? Extra work gets its own estimate and its own approval, so an earlier yes never covers work the customer didn't see.</p></div>
+      <div class="feat"><div class="ico"><svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/></svg></div>
+        <h3>Parts and stock</h3><p>Stock items with cost, price and reorder levels. Parts come off the shelf only when you say so, never twice, and every change is in the stock history.</p></div>
+      <div class="feat"><div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM18 18h3v3h-3z"/></svg></div>
+        <h3>A QR ID on every bike</h3><p>Print a label, stick it on the frame, scan it with any USB scanner. The bike, its owner and its open ticket come straight up.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="how" class="alt">
+  <div class="wrap">
+    <div class="sec-h">
+      <p class="eyebrow">How it works</p>
+      <h2>Three steps, every repair.</h2>
+    </div>
+    <div class="steps">
+      <div class="step"><h3>Tag the bike</h3><p>Add the bike once: brand, model, serial, odometer. eRideID gives it an ID and a QR label. The label shows the code, never the owner's details.</p></div>
+      <div class="step"><h3>Work the ticket</h3><p>Inspect, build the estimate, record the approval, pull the parts. The ticket moves through clear stages, and only the moves that make sense are allowed.</p></div>
+      <div class="step"><h3>Hand it back with the record</h3><p>Print the ticket for the customer. Next time the bike comes in, scan the tag and see everything that was done, when and for how much.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="security">
+  <div class="wrap split">
+    <div>
+      <p class="eyebrow">Your data</p>
+      <h2 style="font-size:clamp(30px,4vw,42px)">Your customers stay your customers.</h2>
+      <p style="color:var(--ink2);font-size:18px;margin:14px 0 0">eRideID is built so that shops can trust it with their customer list.</p>
+    </div>
+    <ul>
+      <li><b>Walled off at the database.</b> Each shop's records are locked to that shop's staff by database rules, not just by the screens. Another shop can't see yours, even with a direct link.</li>
+      <li><b>Nothing quietly changes.</b> Approvals, stock history and ticket activity are permanent records. Tickets are never deleted; customers and bikes are archived instead.</li>
+      <li><b>Private details stay private.</b> Serial numbers and contact details stay inside your shop. QR labels carry only the bike's code.</li>
+      <li><b>Take it with you.</b> Export customers, bikes, tickets, estimates and stock history to spreadsheet files whenever you want.</li>
+      <li><b>Your staff, your rules.</b> Invite staff with a join code, set their roles, and remove access in one click.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <div class="callout">
+      <h3>Where e-bike service is heading</h3>
+      <p>Batteries are the most expensive part of an e-bike, and used-bike buyers increasingly want proof of how a bike was looked after. From February 2027, new e-bike batteries sold in the European Union must carry a digital battery passport.</p>
+      <p>eRideID starts with what a shop already does every day, the repair record, and ties it to the bike.</p>
+      <p class="src">EU Batteries Regulation (EU) 2023/1542.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="sec-h">
+      <p class="eyebrow">Coming next</p>
+      <h2>On the roadmap</h2>
+      <p>Planned, not built yet. Pilot shops help decide the order.</p>
+    </div>
+    <div class="roadmap">
+      <div class="road"><span class="pill">Planned</span><h3>Owner bike pages</h3><p>An optional page for each bike that the owner controls, showing the service history they choose to share.</p></div>
+      <div class="road"><span class="pill">Planned</span><h3>History that transfers</h3><p>When a bike is sold, the history can move to the new owner with a one-time code.</p></div>
+      <div class="road"><span class="pill">Planned</span><h3>Approvals by text</h3><p>Send the estimate and let the customer approve it from their phone, recorded on the ticket.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="faq" class="alt">
+  <div class="wrap" style="max-width:860px">
+    <div class="sec-h"><p class="eyebrow">FAQ</p><h2>Questions shops ask</h2></div>
+    <div class="faq">
+      <details><summary>Does it work with any brand of e-bike?</summary><p>Yes. eRideID isn't tied to any manufacturer or motor system. It works for e-bikes, trikes, cargo bikes and regular bikes.</p></details>
+      <details><summary>What equipment do I need?</summary><p>A computer, tablet or phone with a web browser. A USB barcode/QR scanner and a label printer are optional; any scanner that types like a keyboard works.</p></details>
+      <details><summary>Can other shops see my customers?</summary><p>No. Each shop's records are locked to its own staff by the database itself. The only way someone joins your shop is with a join code you create, and you can turn it off at any time.</p></details>
+      <details><summary>Can I get my data out?</summary><p>Yes. Customers, bikes, tickets, estimate lines, stock and stock history all export to CSV files that open in Excel or Google Sheets.</p></details>
+      <details><summary>Does it text or email my customers?</summary><p>Not yet. Today staff record the customer's decision on the estimate. Approvals by text are on the roadmap.</p></details>
+      <details><summary>How much does it cost?</summary><p>eRideID is in pilot with a small number of shops. Request access and we'll get in touch about early access.</p></details>
+    </div>
+  </div>
+</section>
+
+<section id="request">
+  <div class="wrap split">
+    <div>
+      <p class="eyebrow">Early access</p>
+      <h2 style="font-size:clamp(30px,4vw,42px)">Bring eRideID to your shop.</h2>
+      <p style="color:var(--ink2);font-size:18px;margin:14px 0 0">We're adding a small number of independent shops to the pilot. Tell us a little about yours and we'll be in touch.</p>
+      <p style="color:var(--muted);font-size:15px;margin-top:18px">Already set up? <a href="app/">Staff sign in</a>.</p>
+    </div>
+    <div class="formcard">
+      <form id="reqform" novalidate>
+        <div class="formgrid">
+          <div class="full"><label for="f-shop">Shop name *</label><input id="f-shop" name="shop_name" maxlength="160" required autocomplete="organization"></div>
+          <div><label for="f-name">Your name</label><input id="f-name" name="contact_name" maxlength="120" autocomplete="name"></div>
+          <div><label for="f-email">Email *</label><input id="f-email" name="email" type="email" maxlength="200" required autocomplete="email"></div>
+          <div><label for="f-phone">Phone</label><input id="f-phone" name="phone" type="tel" maxlength="40" autocomplete="tel"></div>
+          <div><label for="f-city">City / state</label><input id="f-city" name="city" maxlength="120" autocomplete="address-level2"></div>
+          <div class="full"><label for="f-vol">Repairs a week (roughly)</label>
+            <select id="f-vol" name="weekly_repairs"><option value="">Choose…</option><option>Under 10</option><option>10–30</option><option>30–75</option><option>75+</option></select></div>
+          <div class="full"><label for="f-msg">Anything we should know?</label><textarea id="f-msg" name="message" maxlength="2000" placeholder="What you use today, what bugs you about it…"></textarea></div>
+          <div class="hp" aria-hidden="true"><label for="f-web">Website</label><input id="f-web" name="website" tabindex="-1" autocomplete="off"></div>
+        </div>
+        <button class="btn primary" type="submit" style="margin-top:16px;width:100%">Request access</button>
+        <p class="formmsg" id="formmsg" role="status" aria-live="polite"></p>
+        <p style="font-size:13px;color:var(--muted);margin:10px 0 0">We'll only use this to contact you about eRideID. <a href="privacy.html">Privacy</a></p>
+      </form>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 eRideID</span>
+    <span class="links"><a href="#features">Features</a><a href="#faq">FAQ</a><a href="privacy.html">Privacy</a><a href="app/">Staff sign in</a></span>
+  </div>
+</footer>
+
+<script src="app/config.js"></script>
+<script>
+(function () {
+  var form = document.getElementById("reqform"), msg = document.getElementById("formmsg");
+  var cfg = window.EBIKEBUY_CONFIG || {};
+  function show(text, ok) { msg.textContent = text; msg.className = "formmsg " + (ok ? "ok" : "err"); }
+  form.addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var f = form.elements, btn = form.querySelector("button[type=submit]");
+    if (f.website.value) { show("Thanks! We'll be in touch.", true); form.reset(); return; } // bots fill the hidden field
+    var shop = f.shop_name.value.trim(), email = f.email.value.trim();
+    if (!shop) { show("Please enter your shop name.", false); f.shop_name.focus(); return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { show("Please enter a valid email address.", false); f.email.focus(); return; }
+    if (!cfg.SUPABASE_URL || /YOUR-/.test(cfg.SUPABASE_URL)) { show("The form isn't connected yet. Please try again later.", false); return; }
+    btn.disabled = true; btn.textContent = "Sending…";
+    try {
+      var body = { shop_name: shop, email: email, contact_name: f.contact_name.value.trim() || null, phone: f.phone.value.trim() || null,
+        city: f.city.value.trim() || null, weekly_repairs: f.weekly_repairs.value || null, message: f.message.value.trim() || null };
+      var res = await fetch(cfg.SUPABASE_URL + "/rest/v1/access_requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: cfg.SUPABASE_ANON_KEY, Prefer: "return=minimal" },
+        body: JSON.stringify(body)
+      });
+      if (!res.ok) throw new Error("status " + res.status);
+      form.reset(); show("Thanks! We've got your request and will be in touch soon.", true);
+    } catch (err) {
+      show("Sorry, that didn't go through. Please check your connection and try again.", false);
+    } finally { btn.disabled = false; btn.textContent = "Request access"; }
+  });
+})();
+</script>
+</body>
+</html>
