@@ -67,3 +67,8 @@ Supabase starter: sign-in, shop creation, customers, bikes, tickets, first RLS p
 - Offline helper (app/sw.js): app opens on bad Wi-Fi; always newest version when online.
 - Phone numbers checked and tidied; warning when a new customer has an existing customer's phone.
 - GitHub Actions runs app + database checks on every push (.github/workflows/tests.yml).
+
+## 2026-12-02 · Describe-the-problem helper
+- Tech library → "Describe the problem": plain-word complaint → which guided diagnosis to start, matching error codes (using the bike's motor system), likely parts; battery-danger words show the 911 warning first.
+- New ticket: suggestions appear live under the complaint box. Ticket page: Tech help shows suggestions from the complaint, with Add-to-ticket kept.
+- Runs entirely in the browser on eRideID's own library; nothing is sent anywhere.

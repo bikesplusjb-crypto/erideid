@@ -316,6 +316,7 @@
       }).join("") : '<option value="">No bikes for this customer</option>') + "</select>" +
       (cid ? '<p class="small"><a href="#/bikes?new=1&customer=' + cid + '">+ Add a bike for this customer</a></p>' : "") +
       '<label for="nt-p">What the customer says is wrong *</label><textarea id="nt-p" name="complaint" maxlength="2000" required></textarea>' +
+      '<div id="nt-sg" class="sgwrap sglive" aria-live="polite"></div>' +
       '<label for="nt-i">Condition at drop-off (scratches, missing parts, battery charge…)</label><textarea id="nt-i" name="intake_condition" maxlength="2000"></textarea>' +
       '<label class="inline"><input type="checkbox" name="safety_flag"> Safety concern (brakes, battery, frame, wiring)</label>' +
       '<label class="inline"><input type="checkbox" name="rush"> Rush</label><br>' +
@@ -376,7 +377,8 @@
       '<label class="inline"><input type="checkbox" name="rush"' + (t.priority === "rush" ? " checked" : "") + "> Rush</label><br>" +
       '<button class="btn no-print" type="submit">Save</button></form></div></div>';
 
-    var tech = closed ? "" : '<div class="card no-print"><h2>Tech help</h2>' + techLinks(b, t.id) + "</div>";
+    var sg = window.ERXLib && t.complaint ? window.ERXLib.suggestHtml(t.complaint, t.id, { drive: b && b.drive_system, vehicle: b && b.vehicle_type }, true) : "";
+    var tech = closed ? "" : '<div class="card no-print"><h2>Tech help</h2>' + (sg ? '<p class="small muted" style="margin:0 0 6px">Based on the complaint:</p><div class="sgwrap">' + sg + "</div>" : "") + techLinks(b, t.id) + "</div>";
     var insp = tech + '<div class="card"><h2>Inspection findings</h2><form data-form="inspection"><label class="hidden" for="in-f">Findings</label><textarea id="in-f" name="findings" rows="4" maxlength="10000" placeholder="What the mechanic found">' +
       esc(T.inspection ? T.inspection.findings : "") + '</textarea><button class="btn no-print" type="submit">Save findings</button>' +
       (T.inspection ? ' <span class="small muted">Last saved ' + when(T.inspection.updated_at) + "</span>" : "") + "</form></div>";
@@ -963,6 +965,18 @@
       setTimeout(function () { if (wedge.fast === 0 && !editable(document.activeElement)) { var q = document.getElementById("q"); if (q) q.focus(); } }, 60);
     }
   });
+  // New ticket: suggest what to check while the complaint is typed.
+  var sgTimer;
+  document.addEventListener("input", function (e) {
+    var el = e.target; if (!el || el.id !== "nt-p" || !window.ERXLib) return;
+    clearTimeout(sgTimer);
+    sgTimer = setTimeout(function () {
+      var box = document.getElementById("nt-sg"); if (!box) return;
+      var bs = document.getElementById("nt-b"), b = bs ? S.bikes.filter(function (x) { return x.id === bs.value; })[0] : null;
+      var html = el.value.trim().length >= 4 ? window.ERXLib.suggestHtml(el.value, null, { drive: b && b.drive_system, vehicle: b && b.vehicle_type }, true) : "";
+      box.innerHTML = html ? '<p class="small muted" style="margin:6px 0 2px">Suggested checks (they open in the Tech library):</p>' + html : "";
+    }, 300);
+  });
   // Scanners without an Enter suffix: resolve once typing stops on something code-shaped.
   document.addEventListener("input", function (e) {
     var el = e.target; if (!el || el.id !== "scan") return;
@@ -1134,8 +1148,8 @@
       case "createshop": return act(async function () { var s = await rpc("create_shop_workspace", { shop_name: val(f, "name") }); await loadMemberships(); await useShop(s); location.hash = "#/dashboard"; await render(); }, "Shop created.");
       case "joinshop": return act(async function () { var s = await rpc("join_shop_with_code", { p_code: val(f, "code").toUpperCase() }); await loadMemberships(); await useShop(s); location.hash = "#/dashboard"; await render(); }, "You joined the shop.");
       case "search": { var q = val(f, "q"); return go("#/queue" + (q ? "?q=" + encodeURIComponent(q) : "")); }
-      case "libsearch": case "libcodes": case "librecalls": {
-        var base = { libsearch: "#/library", libcodes: "#/library/codes", librecalls: "#/library/recalls" }[k];
+      case "libsearch": case "libcodes": case "librecalls": case "libdescribe": {
+        var base = { libsearch: "#/library", libcodes: "#/library/codes", librecalls: "#/library/recalls", libdescribe: "#/library" }[k];
         var parts = []; Array.prototype.forEach.call(f.elements, function (el) { if (el.name && el.value) parts.push(encodeURIComponent(el.name) + "=" + encodeURIComponent(el.value.trim())); });
         return go(base + (parts.length ? "?" + parts.join("&") : ""));
       }

@@ -186,5 +186,30 @@ console.log("Tech library");
   if (!bad) ok(built.codes.codes.length + " codes with maker sources, " + Object.keys(dx.flows).length + " diagnosis flows, " + built.articles.length + " articles, " + built.recalls.items.length + " recalls, links all resolve");
 }
 
+/* ---------- 5. "describe the problem" helper ---------- */
+console.log("Describe-the-problem helper");
+{
+  let bad = 0; const check = (c, m) => { if (!c) { bad++; fail("helper: " + m); } };
+  const g = globalThis; const prevWin = g.window; g.window = {};
+  new Function(fs.readFileSync(path.join(ROOT, "app/library-data.js"), "utf8")).call(g);
+  new Function(fs.readFileSync(path.join(ROOT, "app/library.js"), "utf8")).call(g);
+  const X = g.window.ERXLib; g.window = prevWin;
+  const ids = r => ({ f: r.flows.map(x => x.id), c: r.codes.map(x => x.id), a: r.articles.map(x => x.id) });
+  let r = ids(X.suggest("motor cuts out going up hills and display shows 503", {}));
+  check(r.c.includes("bosch-classic~503") && r.f.includes("no-assist") && r.a.includes("motor-cutoff"), "cut-out + 503");
+  check(X.suggest("battery is swollen and smells like burning", {}).danger, "battery danger flagged");
+  check(ids(X.suggest("won't charge, charger light blinks", {})).f[0] === "no-charge", "won't charge → charging diagnosis");
+  check(ids(X.suggest("dead, nothing happens", {})).f[0] === "no-power", "dead → no-power diagnosis");
+  r = ids(X.suggest("E010 on the display", {}));
+  check(r.c.length === 1 && r.c[0] === "shimano~E010", "E010 matches only Shimano E010 (not W010)");
+  check(ids(X.suggest("error 10", { drive: "bafang" })).c[0] === "bafang~10", "bare number uses the bike's motor system");
+  check(ids(X.suggest("squeaky brakes", { vehicle: "ebike" })).a[0] !== "scooter-brakes", "e-bike tickets rank bike articles first");
+  check(ids(X.suggest("squeaky brakes", { vehicle: "escooter" })).a[0] === "scooter-brakes", "scooter tickets rank scooter articles first");
+  check(ids(X.suggest("48v battery 20 mph", {})).c.length === 0, "voltages and speeds aren't mistaken for error codes");
+  const html = X.suggestHtml("<img src=x onerror=alert(1)> cuts out", null, {}, false);
+  check(!/<img/i.test(html), "typed text never becomes page code");
+  if (!bad) ok("plain-word complaints point to the right diagnosis, codes and parts");
+}
+
 console.log(failed ? `\n${failed} check(s) failed` : "\nAll checks passed");
 process.exit(failed ? 1 : 0);

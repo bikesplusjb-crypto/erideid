@@ -57,11 +57,121 @@
         (recs.length ? "<h3>Recalls</h3><ul>" + recs.map(function (r) { return "<li>" + esc(r.brand) + ": " + esc(r.product) + ' <a href="' + esc(r.url) + '" target="_blank" rel="noopener">cpsc.gov ↗</a></li>'; }).join("") + "</ul>" : "") +
         (codes.length + arts.length + recs.length ? "" : '<div class="empty">Nothing matches. Try fewer words, a code number, or a part name.</div>') + "</div>";
     }
-    return head("Tech library", q) +
+    var describe = '<div class="card"><h2>Describe the problem</h2><form data-form="libdescribe"><label for="ld">What the customer says, in plain words</label>' +
+      '<textarea id="ld" name="t" rows="2" maxlength="400" placeholder="e.g. motor cuts out going up hills and the display shows 503">' + esc(q.t || "") + "</textarea>" +
+      (q.ticket ? '<input type="hidden" name="ticket" value="' + esc(q.ticket) + '">' : "") + '<div class="row" style="justify-content:flex-start;margin-top:8px"><button class="btn" type="submit">Suggest what to check</button></div></form>' +
+      (q.t ? '<div class="sgwrap" id="sgres">' + suggestHtml(q.t, q, {}) + "</div>" : "") + "</div>";
+    return head("Tech library", q) + describe +
       '<div class="card"><form data-form="libsearch" role="search"><label for="ls">Search codes, parts, symptoms and recalls</label><div class="row" style="justify-content:flex-start"><input id="ls" name="s" type="search" value="' + esc(q.s || "") + '" placeholder="e.g. 503, torque sensor, won\'t charge, Rad Power" style="flex:1 1 260px">' +
       (q.ticket ? '<input type="hidden" name="ticket" value="' + esc(q.ticket) + '">' : "") + '<button class="btn" type="submit">Search</button></div></form></div>' + res +
       '<div class="libtiles">' + tiles.map(function (t) { return '<a class="card libtile" href="' + link(t[0], q) + '"><b>' + esc(t[1]) + '</b><span class="small muted">' + esc(t[2]) + "</span></a>"; }).join("") + "</div>" +
       '<p class="small muted">General reference, not a substitute for the maker\'s service documentation. Error codes link to the maker\'s source. Library updated ' + esc(D.built) + ".</p>";
+  }
+
+
+  /* ---------- "describe the problem" helper ----------
+     Plain-word complaint in, ranked suggestions out: which guided diagnosis to run,
+     which error codes match, and which articles explain the likely parts.
+     Simple word matching on our own library: nothing is sent anywhere. */
+  var SAME = [ // ways customers say the same thing → one word the library uses
+    [/\b(dead|won'?t (turn|switch|power) on|doesn'?t (turn|switch) on|no power at all|nothing happens|won'?t start|display (is )?(off|blank|dark))\b/g, " nopower "],
+    [/\b(no assist|motor (won'?t|doesn'?t|isn'?t) (help|work|run|kick in)|no motor|assist (stopped|not working|gone)|pedal assist (stopped|not working)|no boost|feels like a regular bike)\b/g, " noassist "],
+    [/\b(cuts? (out|off)|shuts? (off|down)|turns? off (by itself|while riding)|dies|stalls|keeps stopping|intermittent|in and out)\b/g, " cutout "],
+    [/\b(won'?t charge|not charging|doesn'?t charge|stopped charging|charger (light|blink|flash)\w*|charging light)\b/g, " nocharge "],
+    [/\b(error|err|fault|warning|code)\b/g, " errcode "],
+    [/\b(weak|sluggish|slow on hills|struggles? (up )?hills?|less power|no power (up )?hills?|jerky|surges?|lags?|delayed?)\b/g, " weakassist "],
+    [/\b(range (dropped|is down|worse)|doesn'?t last|dies? fast|battery drains?|loses charge|short range)\b/g, " rangeloss "],
+    [/\b(swell\w*|swollen|bulg\w*|smok\w*|burn(ing|t)? smell|hot battery|battery (is )?hot|melt\w*|hiss\w*|fire|sparks?)\b/g, " danger "],
+    [/\b(squeal\w*|squeak\w*|grind\w*|spongy|soft lever|won'?t stop|brakes? (weak|bad))\b/g, " brakes "],
+    [/\b(click\w*|knock\w*|clunk\w*|grind(ing)? noise|rattl\w*|noise)\b/g, " noise "],
+    [/\b(wobbl\w*|loose (stem|handlebar|bars)|stem play|folding)\b/g, " wobble "],
+    [/\b(flat|puncture\w*|tire (keeps )?going flat|low tire)\b/g, " flat "],
+    [/\b(speed (shows|reads|stuck at) (0|zero)|speedometer|no speed)\b/g, " speedzero "],
+    [/\b(wet|rain|washed|puddle|water)\b/g, " water "],
+    [/\b(throttle)\b/g, " throttle "],
+    [/\b(shifting|skips?|skipping|gears?|derailleur)\b/g, " gears "]
+  ];
+  var CONCEPTS = { // concept → [flows, article slugs] it points to
+    nopower: [["no-power"], ["display", "lithium-ion-battery", "battery-connectors", "bms"]],
+    noassist: [["no-assist"], ["pedal-assist", "cadence-sensor", "torque-sensor", "motor-cutoff", "speed-sensor"]],
+    cutout: [["no-assist", "no-power"], ["motor-cutoff", "bms", "battery-connectors", "motor-controller"]],
+    nocharge: [["no-charge"], ["charger", "battery-connectors", "bms", "battery-aging"]],
+    errcode: [["error-code"], ["error-codes", "display", "firmware"]],
+    weakassist: [["no-assist"], ["torque-sensor", "cadence-sensor", "battery-aging", "torque-output"]],
+    rangeloss: [[], ["battery-aging", "watt-hours", "tire-pressure", "battery-storage"]],
+    danger: [["no-charge"], ["lithium-ion-battery", "bms", "water-exposure"]],
+    brakes: [[], ["brake-pads", "hydraulic-disc-brakes", "rotors", "scooter-brakes"]],
+    noise: [[], ["hub-motor", "mid-drive-motor", "chain", "derailleur"]],
+    wobble: [[], ["scooter-folding-stem"]],
+    flat: [[], ["tire-pressure", "scooter-tires"]],
+    speedzero: [["no-assist"], ["speed-sensor"]],
+    water: [[], ["water-exposure", "scooter-water"]],
+    throttle: [["no-assist"], ["throttle", "motor-cutoff"]],
+    gears: [[], ["derailleur", "chain"]]
+  };
+  var STOP = /\b(the|a|an|my|it|its|is|was|and|or|to|of|on|in|at|when|with|but|bike|ebike|e-bike|scooter|customer|says|said|that|this|for|just|very|really|now|then|after|sometimes|keeps?|has|have|had|be|been|not|no|won't|wont|doesn't|doesnt|isn't|working|works|work|anymore|any|all|bit|lot|little|going|goes|gets?|got|shows?|showing)\b/g;
+  function suggest(text, ctx) {
+    ctx = ctx || {};
+    var raw = String(text || "").toLowerCase().replace(/[’`]/g, "'"), t = " " + raw + " ";
+    SAME.forEach(function (rule) { t = t.replace(rule[0], rule[1]); });
+    var concepts = Object.keys(CONCEPTS).filter(function (c) { return t.indexOf(" " + c + " ") !== -1; });
+    var score = {}, why = {};
+    function add(key, n, reason) { score[key] = (score[key] || 0) + n; if (reason && !why[key]) why[key] = reason; }
+    concepts.forEach(function (c) {
+      CONCEPTS[c][0].forEach(function (f, i) { add("flow:" + f, 10 - i * 3, c); });
+      CONCEPTS[c][1].forEach(function (a, i) { add("article:" + a, 6 - Math.min(i, 3), c); });
+    });
+    // error code numbers typed in (e.g. 503, E010, "error 21")
+    var nums = raw.match(/\b[ew]?\d{2,3}\b/gi) || [];
+    nums.forEach(function (n) {
+      var u = n.toUpperCase(), bare = u.replace(/^[EW]/, "");
+      D.codes.codes.forEach(function (c) {
+        var cc = String(c.code).toUpperCase();
+        var typedLetter = /^[EW]/.test(u), codeLetter = /^[EW]/.test(cc);
+        var match = cc === u || (!typedLetter && !codeLetter && cc.replace(/^0+/, "") === bare.replace(/^0+/, "")) ||
+          (typedLetter && codeLetter && cc[0] === u[0] && cc.slice(1).replace(/^0+/, "") === bare.replace(/^0+/, ""));
+        if (match) {
+          add("code:" + c.system + "~" + c.code, ctx.drive && ctx.drive !== c.system ? 4 : 14, "code");
+        }
+      });
+      if (nums.length) add("flow:error-code", 3, "errcode");
+    });
+    // a matched code names a part ("Speed sensor error") → suggest that part's article
+    Object.keys(score).filter(function (k) { return k.indexOf("code:") === 0; }).forEach(function (k) {
+      var kk = k.slice(5).split("~"), c = D.codes.codes.filter(function (x) { return x.system === kk[0] && String(x.code) === kk[1]; })[0];
+      if (!c) return;
+      var ct = (c.title + " " + c.plain).toLowerCase();
+      D.articles.forEach(function (a) {
+        var name = a.title.toLowerCase().replace(/\(.*?\)/g, "").trim();
+        if (name.length > 4 && ct.indexOf(name) !== -1) add("article:" + a.slug, 9, "code");
+      });
+    });
+    // plain word overlap with article keywords and names
+    var words = t.replace(STOP, " ").split(/[^a-z0-9']+/).filter(function (w) { return w.length > 2 && !CONCEPTS[w]; });
+    D.articles.forEach(function (a) {
+      var hay = " " + [a.title, (a.aka || []).join(" "), (a.keywords || []).join(" ")].join(" ").toLowerCase() + " ";
+      (a.keywords || []).concat(a.aka || []).forEach(function (k) { if (k.length > 3 && raw.indexOf(k.toLowerCase()) !== -1) add("article:" + a.slug, 5, "words"); });
+      words.forEach(function (w) { if (hay.indexOf(" " + w) !== -1) add("article:" + a.slug, 1, "words"); });
+      if (score["article:" + a.slug] && a.category === "Scooters" && ctx.vehicle) add("article:" + a.slug, ctx.vehicle === "escooter" ? 3 : -4);
+    });
+    var out = Object.keys(score).filter(function (k) { return score[k] >= 2; }).map(function (k) {
+      var i = k.indexOf(":"), type = k.slice(0, i), id = k.slice(i + 1), item = { type: type, id: id, score: score[k], why: why[k] };
+      if (type === "flow") { item.title = DX.flows[id] ? DX.flows[id].title : id; item.path = "diagnose/" + id + "/battery-check"; }
+      if (type === "article") { var a = D.articles.filter(function (x) { return x.slug === id; })[0]; if (!a) return null; item.title = a.title; item.sub = a.what; item.path = "article/" + id; }
+      if (type === "code") { var kk = id.split("~"), c = D.codes.codes.filter(function (x) { return x.system === kk[0] && String(x.code) === kk[1]; })[0]; if (!c) return null; item.title = sysName(c.system) + " " + c.code + ": " + c.title; item.sub = c.plain; item.path = "code/" + id; item.severity = c.severity; }
+      return item;
+    }).filter(Boolean).sort(function (a, b) { return b.score - a.score; });
+    return { danger: concepts.indexOf("danger") !== -1, flows: out.filter(function (x) { return x.type === "flow"; }).slice(0, 2),
+      codes: out.filter(function (x) { return x.type === "code"; }).slice(0, 4), articles: out.filter(function (x) { return x.type === "article"; }).slice(0, 5) };
+  }
+  function suggestHtml(text, q, ctx, compact) {
+    var r = suggest(text, ctx);
+    if (!r.flows.length && !r.codes.length && !r.articles.length && !r.danger) return compact ? "" : '<div class="empty">No match yet. Try the symptom in a few words, like "won\'t charge", "cuts out on hills" or an error code.</div>';
+    var li = function (x) { return '<li><a href="' + link(x.path, q) + '">' + esc(x.title) + "</a>" + (x.sub && !compact ? '<br><span class="small muted">' + esc(x.sub) + "</span>" : "") + "</li>"; };
+    return (r.danger ? '<div class="banner err small"><b>Possible battery danger.</b> Swelling, heat, smoke, a burning smell or hissing: keep it away from people and anything flammable, don\'t charge it, and call 911 if it smokes or catches fire. <a href="' + link("safety", q) + '">Battery safety</a></div>' : "") +
+      (r.flows.length ? '<div class="sg"><b class="small">Start with</b><ul>' + r.flows.map(li).join("") + "</ul></div>" : "") +
+      (r.codes.length ? '<div class="sg"><b class="small">Matching error codes</b><ul>' + r.codes.map(li).join("") + "</ul></div>" : "") +
+      (r.articles.length ? '<div class="sg"><b class="small">Likely parts to check</b><ul>' + r.articles.map(li).join("") + "</ul></div>" : "");
   }
 
   /* ---------- error codes ---------- */
@@ -195,6 +305,8 @@
   window.ERXLib = {
     data: D,
     checklistText: checklistText,
+    suggest: suggest,
+    suggestHtml: function (text, ticketId, ctx, compact) { return suggestHtml(text, ticketId ? { ticket: ticketId } : {}, ctx, compact); },
     systems: function () { return Object.keys(D.codes.systems).map(function (id) { return [id, D.codes.systems[id].name]; }); },
     view: function (r) {
       var parts = r.parts || [], q = r.q || {}, sub = parts[1] || "";
