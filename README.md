@@ -80,3 +80,23 @@ Render → the site → **Events** → pick an earlier deploy → **Rollback**. 
 block separate script downloads still work. Edit `app/index.src.html`, `app/app.js`,
 `app/logic.js` or `app/config.js`, then run `node tools/build-app.js` and commit.
 `node tests/run.js` fails if you forget.
+
+## Customer texts and emails (Twilio + Resend)
+
+Staff send "Ready for pickup", "Waiting for parts", custom messages and estimate
+approval links from a ticket. The database writes the text and checks consent,
+plan and limits (`sql/012`); the `notify` Edge Function sends it.
+
+Secrets go in Supabase → Edge Functions → Secrets (never in this repo):
+
+| Secret | What |
+|---|---|
+| `TWILIO_ACCOUNT_SID` | Twilio Console → Account Info |
+| `TWILIO_AUTH_TOKEN` | Twilio Console → Account Info (or `TWILIO_API_KEY_SID` + `TWILIO_API_KEY_SECRET`) |
+| `TWILIO_MESSAGING_SERVICE_SID` | Twilio → Messaging → Services (MG…), with your number added. Or `TWILIO_FROM` = +1… |
+| `RESEND_API_KEY` | resend.com → API Keys |
+| `EMAIL_FROM` | e.g. `eRideID <notify@erideid.com>` on a domain verified in Resend |
+
+US texting needs carrier registration (A2P 10DLC or toll-free verification) before
+messages are delivered. Settings → Customer messages shows whether each channel is on.
+Customers approve estimates at `/approve/?t=…` (built from `approve/index.src.html`).

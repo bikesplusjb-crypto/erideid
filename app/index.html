@@ -137,6 +137,8 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .pill.lib-danger{background:#fde2e1;color:#9b1c1c}.pill.lib-stop{background:#fff1d6;color:#8a5300}.pill.lib-check{background:#e3f4f1;color:#1d5c53}
 .dxresult.lib-danger{border-left:5px solid #c0392b}.dxresult.lib-stop{border-left:5px solid #e09b2d}.dxresult.lib-check{border-left:5px solid #62c6b7}
 .sgwrap .sg{margin:6px 0}.sgwrap ul{margin:2px 0 0;padding-left:18px}.sgwrap li{margin:3px 0}.sglive{font-size:14px}
+.msglist{list-style:none;padding:0;margin:0}.msglist li{padding:8px 0;border-bottom:1px solid #eee}
+fieldset.consent{border:1px solid #e2e2dd;border-radius:10px;padding:8px 12px;margin:10px 0}.consent-row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
 .libchk{list-style:none;padding:0}.libchk li{padding:6px 0;border-bottom:1px solid #eee}
 .libpage section{margin-bottom:18px}.libpage .rule{display:none}.libpage h2{margin-top:6px}
 .libpage .callout,.libpage .sos{background:#f6f6f2;border-radius:10px;padding:10px 12px;margin:10px 0}
@@ -13231,7 +13233,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
      Crashes and unexpected save failures are sent to client_errors so the software
      owner sees them on the Admin page. Never sends form contents or customer data:
      only the error message, the page (#/route, no query) and the browser. */
-  var APP_VERSION = "97268976", reported = 0, lastReport = "";
+  var APP_VERSION = "fa803c49", reported = 0, lastReport = "";
   function reportError(kind, err) {
     try {
       if (!sb || !S.user || reported >= 10) return;
@@ -13523,13 +13525,15 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       run(sb.from("change_orders").select("*").eq("ticket_id", id).order("co_number", { ascending: true })),
       run(sb.from("approval_events").select("*").eq("ticket_id", id).order("created_at", { ascending: true })),
       run(sb.from("ticket_part_usage").select("*").eq("ticket_id", id).order("created_at", { ascending: true })),
-      run(sb.from("ticket_activity_log").select("*").eq("ticket_id", id).order("created_at", { ascending: false }).limit(200))
+      run(sb.from("ticket_activity_log").select("*").eq("ticket_id", id).order("created_at", { ascending: false }).limit(200)),
+      run(sb.from("ticket_messages").select("*").eq("ticket_id", id).order("created_at", { ascending: false }).limit(50)).catch(function () { return []; })
     ]);
     var versions = r[2], items = [];
     if (versions.length) items = await run(sb.from("estimate_items").select("*").in("estimate_version_id", versions.map(function (v) { return v.id; })).order("sort", { ascending: true }).order("created_at", { ascending: true }));
     var fresh = r[0][0] || t;
     S.tickets = S.tickets.map(function (x) { return x.id === id ? fresh : x; });
-    T = { id: id, ticket: fresh, inspection: r[1][0] || null, versions: versions, items: items, cos: r[3], approvals: r[4], usage: r[5], activity: r[6] };
+    if (!S.notify) checkNotify().then(function () { if (route().name === "ticket" && document.getElementById("messages")) render(); });
+    T = { id: id, ticket: fresh, inspection: r[1][0] || null, versions: versions, items: items, cos: r[3], approvals: r[4], usage: r[5], activity: r[6], messages: r[7] || [] };
     return T;
   }
   function itemsOf(vid) { return T.items.filter(function (i) { return i.estimate_version_id === vid; }); }
@@ -13575,7 +13579,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var latestInitial = initial[initial.length - 1];
     var est = '<div class="card"><div class="row"><h2>Estimate</h2>' +
       (!initialApproved && !closed && !(latestInitial && latestInitial.status === "draft") ? '<button class="btn no-print" data-action="newversion">' + (initial.length ? "Start new version" : "Start estimate") + "</button>" : "") + "</div>" +
-      '<div class="banner pilot small no-print"><b>Pilot simulation.</b> Approvals here are recorded by staff for the in-shop pilot. Nothing is sent to the customer and nothing here is a signature.</div>' +
+      '<p class="small muted no-print">After “Lock &amp; mark sent”, text or email the customer an approve link from <b>Message the customer</b> below, or record their answer here if they told you in person or by phone.</p>' +
       (initial.length ? initial.slice().reverse().map(function (v) { return versionBlock(v, v === latestInitial); }).join("") : '<div class="empty">No estimate yet.</div>') + "</div>";
 
     var cos = '<div class="card"><div class="row"><h2>Change orders</h2></div>' +
@@ -13606,8 +13610,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var acts = '<div class="card"><h2>Activity</h2><form data-form="note" class="no-print row" style="justify-content:flex-start;align-items:flex-end"><div style="flex:1 1 300px"><label for="nt">Add a note</label><input id="nt" name="note" maxlength="1000" required></div><button class="btn" type="submit">Add note</button></form>' +
       '<ul class="activity">' + T.activity.map(activityLine).join("") + "</ul></div>";
 
-    var printFoot = '<div class="printonly small"><p>Pilot record printed ' + when(new Date().toISOString()) + ". Estimate approvals shown are staff-recorded pilot entries, not customer signatures.</p></div>";
-    return head + status + details + insp + est + cos + parts + acts + printFoot;
+    var printFoot = '<div class="printonly small"><p>Printed ' + when(new Date().toISOString()) + ".</p></div>";
+    return head + status + details + insp + est + messageCard(t) + cos + parts + acts + printFoot;
   }
 
   function stockOptions() {
@@ -13644,19 +13648,63 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         '<p class="no-print" style="margin-top:10px"><button class="btn lime" data-action="submit" data-id="' + v.id + '"' + (items.length ? "" : " disabled") + ">Lock &amp; mark sent to customer</button></p>";
     }
     if (v.status === "pending") {
-      html += '<form data-form="decision" data-version="' + v.id + '" class="no-print" style="margin-top:10px"><label>Customer\'s decision (pilot simulation: recorded by staff)</label>' +
+      html += '<form data-form="decision" data-version="' + v.id + '" class="no-print" style="margin-top:10px"><label>Customer told you in person or by phone? Record it:</label>' +
         '<input name="note" maxlength="1000" placeholder="How they told you, e.g. by phone at 2:15pm">' +
         '<button class="btn lime" type="submit" name="d" value="approved">Record approval</button><button class="btn ghost" type="submit" name="d" value="change_requested">Customer wants changes</button><button class="btn ghost" type="submit" name="d" value="declined">Record decline</button></form>';
     }
     decisions.forEach(function (a) {
-      html += '<p class="small">' + estPill(a.decision) + " recorded " + when(a.created_at) + " for " + money(a.total_at_decision) + " · <i>pilot simulation</i>" + (a.note ? " · " + esc(a.note) : "") + "</p>";
+      var how = a.method === "customer_link" ? "by the customer through the link" + (a.decided_by_name ? " (signed: " + esc(a.decided_by_name) + ")" : "") : a.method === "staff" ? "by staff (in person or phone)" : "<i>pilot record</i>";
+      html += '<p class="small">' + estPill(a.decision) + " " + when(a.created_at) + " for " + money(a.total_at_decision) + " · " + how + (a.note && a.method !== "customer_link" ? " · " + esc(a.note) : "") + "</p>";
     });
     return html + "</div>";
   }
 
+  /* ---------------- messages to the customer ---------------- */
+  var MSG_LABEL = { ready: "Ready for pickup", estimate: "Estimate + approve link", parts: "Waiting for parts", custom: "Custom message" };
+  function messageCard(t) {
+    var c = byId(S.customers, t.customer_id) || {};
+    if (!L.isOpen(t.status) && !(T.messages || []).length) return "";
+    var smsWhy = c.sms_opt_out_at ? "replied STOP" : !c.sms_ok ? "no OK to text" : L.digits(c.phone).length < 10 ? "no mobile number" : "";
+    var emailWhy = !c.email_ok ? "no OK to email" : !/@/.test(c.email || "") ? "no email address" : "";
+    var pending = (T.versions || []).some(function (v) { return v.status === "pending"; });
+    var st = S.notify || {};
+    var setupNote = (st.checked && !st.sms && !st.email) ? '<p class="banner pilot small">Sending isn\'t switched on for eRideID yet. Messages will be saved here but not delivered.</p>' : "";
+    var canSend = !smsWhy || !emailWhy;
+    var body = !canSend ? (c.sms_opt_out_at ? '<p class="small"><b>' + esc(c.name) + ' replied STOP to texts.</b> Call them, or tick <b>OK to email</b> on <a href="#/customer/' + c.id + '">their customer page</a> if they agree to email.</p>' :
+      '<p class="small">To message ' + esc(c.name || "this customer") + ', tick <b>OK to text</b> or <b>OK to email</b> on <a href="#/customer/' + c.id + '">their customer page</a> (only with their permission).</p>') :
+      '<div class="row" style="justify-content:flex-start;flex-wrap:wrap;gap:8px"><div><label for="msg-ch">Send by</label><select id="msg-ch">' +
+        '<option value="sms"' + (smsWhy ? " disabled" : "") + ">Text" + (smsWhy ? " (" + smsWhy + ")" : " to " + esc(c.phone)) + "</option>" +
+        '<option value="email"' + (emailWhy ? " disabled" : (smsWhy ? " selected" : "")) + ">Email" + (emailWhy ? " (" + emailWhy + ")" : " to " + esc(c.email)) + "</option></select></div></div>" +
+      '<div class="row no-print" style="justify-content:flex-start;flex-wrap:wrap;gap:8px;margin-top:8px">' +
+        '<button class="btn lime small" data-action="sendmsg" data-template="ready">Ready for pickup</button>' +
+        (pending ? '<button class="btn small" data-action="sendmsg" data-template="estimate">Send estimate to approve</button>' : "") +
+        '<button class="btn ghost small" data-action="sendmsg" data-template="parts">Waiting for parts</button></div>' +
+      '<label for="msg-custom" style="margin-top:8px">Or write your own</label><textarea id="msg-custom" maxlength="600" rows="2" placeholder="e.g. We found a worn chain too. Want us to replace it? About $45."></textarea>' +
+      '<button class="btn ghost small" data-action="sendmsg" data-template="custom">Send this message</button>' +
+      '<p class="small muted">Texts start with your shop name and end with “Reply STOP to opt out”. Replies to emails go to your shop\'s reply address (Settings).</p>';
+    var hist = (T.messages || []).map(function (m) {
+      var pill = m.status === "sent" ? '<span class="pill e-approved">sent</span>' : m.status === "failed" ? '<span class="pill e-declined">not sent</span>' : '<span class="pill e-draft">' + esc(m.status) + "</span>";
+      return '<li><span class="small muted">' + esc(when(m.created_at)) + " · " + (m.channel === "sms" ? "Text" : "Email") + " · " + esc(MSG_LABEL[m.template] || m.template) + "</span> " + pill +
+        '<br><span class="small">' + esc(m.body.length > 220 ? m.body.slice(0, 220) + "…" : m.body) + "</span>" + (m.status === "failed" && m.error ? '<br><span class="small" style="color:#9b1c1c">' + esc(m.error === "not_configured" ? "Sending isn't switched on yet." : m.error) + "</span>" : "") + "</li>";
+    }).join("");
+    return '<div class="card" id="messages"><h2>Message the customer</h2>' + setupNote + body + (hist ? '<h3 style="margin-top:12px">Sent messages</h3><ul class="msglist">' + hist + "</ul>" : "") + "</div>";
+  }
+  async function sendMessage(template) {
+    var ch = document.getElementById("msg-ch"), custom = document.getElementById("msg-custom");
+    if (!ch) throw new Error("Choose text or email first.");
+    if (template === "custom" && (!custom || custom.value.trim().length < 2)) throw new Error("Write the message first.");
+    var rows = await rpc("queue_message", { p_ticket: T.id, p_template: template, p_channel: ch.value, p_custom: template === "custom" ? custom.value : null });
+    var m = rows && rows[0]; if (!m) throw new Error("The message couldn't be prepared.");
+    var out = null;
+    try { var res = await sb.functions.invoke("notify", { body: { message_id: m.id } }); out = res.data; if (res.error && !out) out = { ok: false, error: "The sending service didn't answer. The message is saved; try again shortly." }; }
+    catch (e) { out = { ok: false, error: "The sending service didn't answer. The message is saved; try again shortly." }; }
+    await reload(); await loadTicket(T.id); await render();
+    if (out && out.ok) toast((ch.value === "sms" ? "Text" : "Email") + " sent to the customer."); else toast((out && out.error) || "The message wasn't sent.", true);
+  }
+
   var ACTION_TEXT = {
     ticket_created: "Ticket created", status_changed: "Status changed", ticket_edited: "Ticket details edited", inspection_saved: "Inspection findings saved",
-    estimate_version_created: "Estimate version started", estimate_submitted: "Estimate locked and marked sent", approval_recorded: "Customer decision recorded (pilot simulation)",
+    estimate_version_created: "Estimate version started", estimate_submitted: "Estimate locked and marked sent", approval_recorded: "Customer decision recorded", message_queued: "Message prepared", message_sent: "Message sent to customer", message_failed: "Message failed",
     change_order_created: "Change order added", part_added: "Part added", part_removed: "Part removed", part_consumed: "Part taken from stock", note: "Note"
   };
   function activityLine(a) {
@@ -13682,7 +13730,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     return '<div class="row" style="margin-bottom:12px"><h1>Customers</h1><span><button class="btn ghost" data-action="export" data-what="customers">Export CSV</button></span></div>' +
       '<div class="card"><h2>Add customer</h2><form data-form="addcustomer" class="grid3"><div><label for="ac-n">Name *</label><input id="ac-n" name="name" maxlength="160" required></div>' +
       '<div><label for="ac-p">Phone</label><input id="ac-p" name="phone" type="tel" maxlength="40"></div><div><label for="ac-e">Email</label><input id="ac-e" name="email" type="email" maxlength="200"></div>' +
-      '<div><button class="btn lime" type="submit">Save customer</button></div></form><p class="small muted">Only collect what you need to reach them about the repair.</p></div>' +
+      '<div class="consent-row"><label class="inline"><input type="checkbox" name="sms_ok"> OK to text repair updates</label><label class="inline"><input type="checkbox" name="email_ok"> OK to email</label></div>' +
+      '<div><button class="btn lime" type="submit">Save customer</button></div></form><p class="small muted">Only collect what you need to reach them about the repair. Tick “OK to text/email” only if the customer says yes.</p></div>' +
       '<div class="card"><form data-form="custfilter" class="row" style="justify-content:flex-start"><div style="flex:1 1 260px"><label for="cf">Find</label><input id="cf" name="s" type="search" value="' + esc(q.s || "") + '" placeholder="name, email or phone"></div>' +
       '<label class="inline"><input type="checkbox" name="archived"' + (q.archived === "1" ? " checked" : "") + "> Show archived</label></form>" +
       (list.length ? "<table><thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Bikes</th><th>Open tickets</th></tr></thead><tbody>" + list.map(function (c) {
@@ -13699,6 +13748,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     return '<div class="row" style="margin-bottom:12px"><h1>' + esc(c.name) + (c.archived_at ? ' <span class="pill e-superseded">archived</span>' : "") + '</h1><span><a class="btn lime" href="#/newticket?customer=' + id + '">+ New ticket</a></span></div>' +
       '<div class="grid2"><div class="card"><h2>Details</h2><form data-form="editcustomer" data-id="' + id + '"><label for="ec-n">Name *</label><input id="ec-n" name="name" value="' + esc(c.name) + '" maxlength="160" required>' +
       '<label for="ec-p">Phone</label><input id="ec-p" name="phone" type="tel" value="' + esc(c.phone || "") + '" maxlength="40"><label for="ec-e">Email</label><input id="ec-e" name="email" type="email" value="' + esc(c.email || "") + '" maxlength="200">' +
+      '<fieldset class="consent"><legend class="small"><b>Repair updates</b> (only with the customer\'s permission)</legend>' +
+        '<label class="inline"><input type="checkbox" name="sms_ok"' + (c.sms_ok ? " checked" : "") + (c.sms_opt_out_at ? " disabled" : "") + "> OK to text</label>" +
+        '<label class="inline"><input type="checkbox" name="email_ok"' + (c.email_ok ? " checked" : "") + "> OK to email</label>" +
+        (c.sms_opt_out_at ? '<p class="small" style="color:#9b1c1c;margin:4px 0 0">Replied STOP to texts on ' + esc(day(c.sms_opt_out_at)) + ". Texting stays off unless they text START to your shop number.</p>" : "") + "</fieldset>" +
       '<label for="ec-no">Notes</label><textarea id="ec-no" name="notes" maxlength="2000">' + esc(c.notes || "") + '</textarea><button class="btn" type="submit">Save</button> ' +
       '<button class="btn ghost" type="button" data-action="archive" data-table="customers" data-id="' + id + '" data-on="' + (c.archived_at ? "0" : "1") + '">' + (c.archived_at ? "Restore" : "Archive") + "</button></form></div>" +
       '<div class="card"><div class="row"><h2>Bikes</h2><a class="btn small" href="#/bikes?new=1&customer=' + id + '">+ Add bike</a></div>' +
@@ -13824,6 +13877,13 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     SET = { members: [], code: null };
     try { SET.members = await rpc("list_shop_members", { p_shop: S.shop.id }); } catch (e) { SET.err = friendly(e); }
     if (S.role === "owner") { try { SET.code = await rpc("get_join_code", { p_shop: S.shop.id }); } catch (e) {} }
+    await checkNotify();
+  }
+  // Is texting/email switched on? (asks the sending service; it never reveals keys)
+  async function checkNotify() {
+    if (S.notify && S.notify.checked && Date.now() - S.notify.at < 300000) return;
+    try { var r = await sb.functions.invoke("notify", { method: "GET" }); S.notify = { checked: true, at: Date.now(), sms: !!(r.data && r.data.sms), email: !!(r.data && r.data.email) }; }
+    catch (e) { S.notify = { checked: false, at: Date.now() }; }
   }
   /* ---------------- billing ---------------- */
   var PRICE = { month: 39, year: 390 };
@@ -13959,6 +14019,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       (owner ? '<h3>Add staff</h3><p class="small">Staff create their own account, then enter this code. They join as Front desk; change their role above.</p>' +
         (SET && SET.code ? '<p>Join code: <b class="mono" id="joincode" style="font-size:18px">' + esc(SET.code) + '</b></p><button class="btn ghost small" data-action="newcode">New code</button><button class="btn ghost small" data-action="nocode">Turn off code</button>' :
           '<button class="btn small" data-action="newcode">Create join code</button>') : "") + "</div></div>" +
+      '<div class="grid2"><div class="card" id="contact"><h2>Customer messages</h2>' +
+        '<p class="small">Texting: <b>' + (S.notify && S.notify.checked ? (S.notify.sms ? "on" : "not switched on yet") : "checking…") + "</b> · Email: <b>" + (S.notify && S.notify.checked ? (S.notify.email ? "on" : "not switched on yet") : "checking…") + "</b></p>" +
+        '<form data-form="shopcontact"><label for="sc-p">Shop phone (added to texts)</label><input id="sc-p" name="phone" type="tel" maxlength="40" value="' + esc(S.shop.contact_phone || "") + '"' + (owner ? "" : " disabled") + ">" +
+        '<label for="sc-e">Reply-to email (customer replies go here)</label><input id="sc-e" name="reply" type="email" maxlength="200" value="' + esc(S.shop.reply_email || "") + '"' + (owner ? "" : " disabled") + ">" +
+        (owner ? '<button class="btn" type="submit">Save</button>' : '<p class="small muted">Only the owner can change these.</p>') + "</form></div></div>" +
       '<div class="grid2"><div class="card"><h2>Export your data</h2><p class="small muted">CSV files open in Excel, Numbers or Google Sheets.</p>' +
       ["customers", "bikes", "tickets", "estimates", "inventory", "movements"].map(function (w) { return '<button class="btn ghost small" data-action="export" data-what="' + w + '">' + w[0].toUpperCase() + w.slice(1) + "</button>"; }).join("") +
       '</div><div class="card"><h2>Shops</h2>' + (others.length ? '<label for="sw">Switch to</label><select id="sw" data-action-change="switchshop"><option value="">Choose…</option>' + others.map(function (m) {
@@ -13989,7 +14054,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         case "queue": body = vQueue(r.q); break;
         case "newticket": body = vNewTicket(r.q); break;
         case "ticket":
-          setMain(r.name, '<div class="loading">Loading ticket…</div>');
+          if (!T || T.id !== r.id) setMain(r.name, '<div class="loading">Loading ticket…</div>'); // no flicker when refreshing the open ticket
           if (!(await loadTicket(r.id))) { body = notFound(); break; }
           if (seq !== renderSeq) return;
           body = vTicket(); break;
@@ -14193,6 +14258,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     }
     var k = a.getAttribute("data-action"), id = a.getAttribute("data-id");
     switch (k) {
+      case "sendmsg": return act(async function () { await sendMessage(a.getAttribute("data-template")); });
       case "libnote": return act(async function () {
         await run(sb.from("ticket_activity_log").insert({ shop_id: S.shop.id, ticket_id: a.getAttribute("data-ticket"), actor_id: S.user.id, action: "note", detail: { text: a.getAttribute("data-text").slice(0, 1000) } }));
         a.disabled = true; a.textContent = "Added ✓";
@@ -14341,6 +14407,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         var parts = []; Array.prototype.forEach.call(f.elements, function (el) { if (el.name && el.value) parts.push(encodeURIComponent(el.name) + "=" + encodeURIComponent(el.value.trim())); });
         return go(base + (parts.length ? "?" + parts.join("&") : ""));
       }
+      case "shopcontact": return act(async function () {
+        var ph = L.checkPhone(val(f, "phone")); if (!ph.ok) throw new Error(ph.message);
+        await rpc("set_shop_contact", { p_shop: S.shop.id, p_phone: ph.value, p_reply_email: val(f, "reply") || null });
+        await reload(true); await render();
+      }, "Saved.");
       case "queuefilter": case "custfilter": case "bikefilter": case "invfilter": return applyFilter(f);
       case "newticket": return act(async function () {
         var bike = bikeById(val(f, "bike_id")); if (!bike) throw new Error("Choose a bike.");
@@ -14394,12 +14465,14 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
             '<label style="display:inline-flex;gap:6px;align-items:center;margin-left:6px"><input type="checkbox" name="dupok"> Save as a new customer anyway</label>';
           throw new Error("This phone number belongs to " + dup.name + ". Open them, or tick “Save as a new customer anyway”.");
         }
-        var rows = await run(sb.from("customers").insert({ shop_id: S.shop.id, name: val(f, "name"), phone: ph.value, email: val(f, "email") || null }).select());
+        var rows = await run(sb.from("customers").insert({ shop_id: S.shop.id, name: val(f, "name"), phone: ph.value, email: val(f, "email") || null, sms_ok: !!val(f, "sms_ok"), email_ok: !!val(f, "email_ok") }).select());
         await reload(); location.hash = "#/customer/" + rows[0].id;
       }, "Customer saved.");
       case "editcustomer": return act(async function () {
         var ph = L.checkPhone(val(f, "phone")); if (!ph.ok) throw new Error(ph.message);
-        await run(sb.from("customers").update({ name: val(f, "name"), phone: ph.value, email: val(f, "email") || null, notes: val(f, "notes") || null }).eq("id", id)); await refresh();
+        var upd = { name: val(f, "name"), phone: ph.value, email: val(f, "email") || null, notes: val(f, "notes") || null, email_ok: !!val(f, "email_ok") };
+        if (f.elements.sms_ok && !f.elements.sms_ok.disabled) upd.sms_ok = !!val(f, "sms_ok");
+        await run(sb.from("customers").update(upd).eq("id", id)); await refresh();
         var other = ph.value && L.samePhone(S.customers, ph.value, id);
         if (other) toast("Saved. Note: " + other.name + " has the same phone number.");
       }, "Saved.");
@@ -14490,11 +14563,15 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   var refreshing = false;
   async function autoRefresh() {
     if (refreshing || busy || document.hidden || cam || !S.user || !S.shop || !S.loaded) return;
-    var r = route(); if (r.name !== "dashboard" && r.name !== "queue") return;
+    var r = route(); if (r.name !== "dashboard" && r.name !== "queue" && r.name !== "ticket") return;
     var a = document.activeElement;
     if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && (a.value || (a.id !== "q" && a.id !== "scan"))) return;
     refreshing = true;
-    try { await reload(); if (route().name === r.name) await render(); } catch (e) {} finally { refreshing = false; }
+    try {
+      await reload();
+      // render() reloads an open ticket too, e.g. so a customer's approval through their link shows up
+      if (route().name === r.name && route().id === r.id) await render();
+    } catch (e) {} finally { refreshing = false; }
   }
   setInterval(autoRefresh, 30000);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) autoRefresh(); });

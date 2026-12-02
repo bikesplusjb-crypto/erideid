@@ -26,8 +26,21 @@ function build() {
   return html.replace(/^<!DOCTYPE html>\n/i, "<!DOCTYPE html>\n<!-- Built by tools/build-app.js from app/index.src.html. Edit that file, then run: node tools/build-app.js -->\n");
 }
 
-module.exports = { build, version };
+// The customer's estimate-approval page (/approve/) gets the public database
+// address and publishable key from app/config.js, so there's one place to change them.
+function buildApprove() {
+  const cfg = fs.readFileSync(path.join(APP, "config.js"), "utf8");
+  const url = (cfg.match(/SUPABASE_URL\s*:\s*"([^"]+)"/) || [])[1] || "";
+  const key = (cfg.match(/SUPABASE_ANON_KEY\s*:\s*"([^"]+)"/) || [])[1] || "";
+  if (/sb_secret_|service_role/i.test(key)) throw new Error("config.js must only hold the publishable key");
+  const src = fs.readFileSync(path.join(__dirname, "..", "approve", "index.src.html"), "utf8");
+  return src.replace("<!--CONFIG-->", "  var CFG = " + JSON.stringify({ url: url, key: key }) + ";")
+    .replace(/^<!DOCTYPE html>\n/i, "<!DOCTYPE html>\n<!-- Built by tools/build-app.js from approve/index.src.html -->\n");
+}
+
+module.exports = { build, version, buildApprove };
 if (require.main === module) {
   fs.writeFileSync(path.join(APP, "index.html"), build());
+  fs.writeFileSync(path.join(__dirname, "..", "approve", "index.html"), buildApprove());
   console.log("app/index.html built (" + Math.round(fs.statSync(path.join(APP, "index.html")).size / 1024) + " KB)");
 }

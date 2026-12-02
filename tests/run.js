@@ -55,6 +55,9 @@ console.log("Shop app");
   // the phone app page is built from its parts (node tools/build-app.js)
   check(require("../tools/build-app.js").build() === fs.readFileSync(path.join(ROOT, "app/index.html"), "utf8"), "app/index.html is up to date (run: node tools/build-app.js)");
   check(!/<script[^>]+src=/.test(fs.readFileSync(path.join(ROOT, "app/index.html"), "utf8")), "app page has every script built in (no separate downloads)");
+  check(require("../tools/build-app.js").buildApprove() === fs.readFileSync(path.join(ROOT, "approve/index.html"), "utf8"), "approve/index.html is up to date (run: node tools/build-app.js)");
+  { const ap = fs.readFileSync(path.join(ROOT, "approve/index.html"), "utf8");
+    check(/noindex/.test(ap) && /no-referrer/.test(ap) && !/<script[^>]+src=/.test(ap) && !/sb_secret_|service_role/.test(ap), "approve page: hidden from search, link not leaked to other sites, no secret keys"); }
   // no secrets in the browser files
   const shopFiles = ["app/index.src.html", "app/app.js", "app/logic.js", "app/config.js", "index.html"].map(f => [f, fs.readFileSync(path.join(ROOT, f), "utf8")]);
   shopFiles.forEach(([f, txt]) => {
@@ -109,6 +112,11 @@ console.log("Billing");
   const landing = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   check(/\$39/.test(landing) && /\$390/.test(landing) && /14-day free trial/i.test(landing), "pricing on the landing page matches the plan ($39 / $390 / 14 days)");
   try { require("child_process").execFileSync("node", [path.join(ROOT, "tests/webhook.test.mjs")], { stdio: "pipe" }); } catch (e) { bad++; fail("webhook logic tests failed:\n" + String(e.stdout)); }
+  try { require("child_process").execFileSync("node", [path.join(ROOT, "tests/notify.test.mjs")], { stdio: "pipe" }); } catch (e) { bad++; fail("notify logic tests failed:\n" + String(e.stdout)); }
+  for (const f of ["supabase/functions/notify/index.ts", "supabase/functions/notify/logic.js"]) {
+    const src = fs.readFileSync(path.join(ROOT, f), "utf8");
+    if (/AC[0-9a-f]{32}|SK[0-9a-f]{32}|re_[A-Za-z0-9]{20,}/.test(src)) { bad++; fail(f + " contains what looks like a real Twilio/Resend key"); }
+  }
   if (!bad) ok("read-only gate, plan protection, no secret keys, pricing copy, Stripe webhook logic");
 }
 

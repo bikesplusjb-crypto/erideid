@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Your repair estimate · eRideID</title>
+<link rel="icon" href="/app/icon-192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#F6F6F4;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;color:#1A1A1A;line-height:1.45}
+header{background:#0B1B2B;color:#fff;padding:16px 20px}
+header b{font-size:18px}header small{display:block;color:#b7c4d1;font-size:13px}
+main{max-width:640px;margin:0 auto;padding:16px}
+.card{background:#fff;border:1px solid #E3E3E1;border-radius:12px;padding:16px;margin-bottom:14px}
+h1{font-size:22px;margin:0 0 6px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td{padding:8px 4px;border-bottom:1px solid #eee;vertical-align:top}td.r{text-align:right;white-space:nowrap}
+tr.tot td{border:0;padding-top:6px}tr.grand td{font-size:18px;font-weight:700}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+input{width:100%;font:inherit;font-size:16px;padding:12px;border:1px solid #9AA1A8;border-radius:10px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+button{font:inherit;font-size:16px;font-weight:700;border-radius:10px;padding:14px 18px;border:0;cursor:pointer;min-height:48px}
+.yes{background:#2CC9B9;color:#0B1B2B;flex:1 1 220px}.no{background:#fff;color:#1A1A1A;border:1px solid #9AA1A8;flex:1 1 140px}
+button:disabled{opacity:.6;cursor:default}
+.muted{color:#5F6670}.small{font-size:13px}
+.ok{background:#E3F4F1;border-color:#9fd8cf}.bad{background:#FDE2E1;border-color:#f3b4b0}
+.pill{display:inline-block;padding:2px 8px;border-radius:12px;font-size:12px;font-weight:700;background:#EEF0FF;color:#3B3F99}
+</style>
+</head>
+<body>
+<header><b id="shop">Your bike shop</b><small>Repair estimate · powered by eRideID</small></header>
+<main id="main"><div class="card">Loading your estimate…</div></main>
+<script>
+/* Estimate approval page. The link's token is sent only to eRideID's database,
+   which shows this one estimate and records the decision. No account needed. */
+(function () {
+<!--CONFIG-->
+  var main = document.getElementById("main"), shopEl = document.getElementById("shop");
+  var token = (new URLSearchParams(location.search).get("t") || "").toLowerCase();
+  function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function money(n) { return "$" + Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function rpc(name, args) {
+    return fetch(CFG.url + "/rest/v1/rpc/" + name, {
+      method: "POST", headers: { "apikey": CFG.key, "Authorization": "Bearer " + CFG.key, "Content-Type": "application/json" }, body: JSON.stringify(args)
+    }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error((j && j.message) || "Something went wrong."); return j; }); });
+  }
+  function callShop(e) { return e && e.shop_phone ? ' Call <a href="tel:' + esc(String(e.shop_phone).replace(/[^0-9+]/g, "")) + '">' + esc(e.shop_phone) + "</a>." : ""; }
+  function show(html) { main.innerHTML = html; }
+  function render(e) {
+    if (e.shop) { shopEl.textContent = e.shop; document.title = "Estimate from " + e.shop; }
+    if (e.error === "invalid") return show('<div class="card bad"><h1>This link isn\'t valid</h1><p>Check that you opened the whole link from the text or email. If it still doesn\'t work, contact the shop.</p></div>');
+    if (e.error === "expired") return show('<div class="card bad"><h1>This link has expired</h1><p>Ask ' + esc(e.shop) + ' to send a new one.' + callShop(e) + "</p></div>");
+    var rows = (e.items || []).map(function (i) {
+      return "<tr><td>" + esc(i.description) + (Number(i.qty) !== 1 ? ' <span class="muted small">× ' + esc(Number(i.qty)) + "</span>" : "") + '</td><td class="r">' + money(Number(i.qty) * Number(i.unit_price)) + "</td></tr>";
+    }).join("");
+    var head = '<div class="card"><h1>Hi ' + esc(e.customer_first_name || "there") + ",</h1><p>Here's the estimate for your <b>" + esc(e.bike) + "</b> (ticket #" + esc(e.ticket_number) + ")" +
+      (e.kind === "change_order" ? ' <span class="pill">extra work</span>' : "") + ".</p>" +
+      "<table>" + rows + '<tr class="tot"><td class="muted">Subtotal</td><td class="r">' + money(e.subtotal) + '</td></tr><tr class="tot"><td class="muted">Tax</td><td class="r">' + money(e.tax) +
+      '</td></tr><tr class="tot grand"><td>Total</td><td class="r">' + money(e.total) + "</td></tr></table>" + (e.notes ? '<p class="small muted">' + esc(e.notes) + "</p>" : "") + "</div>";
+    if (e.status === "approved") return show(head + '<div class="card ok"><h1>Approved ✓</h1><p>Thanks! ' + esc(e.shop) + " has your approval and will get started.</p></div>");
+    if (e.status === "declined") return show(head + '<div class="card"><h1>Declined</h1><p>' + esc(e.shop) + " will contact you about next steps." + callShop(e) + "</p></div>");
+    if (e.status !== "pending") return show(head + '<div class="card"><p>This estimate was updated. ' + esc(e.shop) + " will send you the latest one." + callShop(e) + "</p></div>");
+    show(head + '<div class="card"><form id="f"><label for="nm">Your name</label><input id="nm" name="nm" autocomplete="name" required maxlength="120" placeholder="Type your full name">' +
+      '<p class="small muted">By tapping Approve you agree to this work and price. Questions first?' + (e.shop_phone ? callShop(e) : " Contact the shop.") + "</p>" +
+      '<div class="btns"><button class="yes" type="submit" value="approved">Approve ' + money(e.total) + '</button><button class="no" type="submit" value="declined">Decline</button></div>' +
+      '<p id="msg" class="small" role="status"></p></form></div>');
+    var f = document.getElementById("f"), choice = "approved";
+    Array.prototype.forEach.call(f.querySelectorAll("button"), function (b) { b.addEventListener("click", function () { choice = b.value; }); });
+    f.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var name = document.getElementById("nm").value.trim(), m = document.getElementById("msg");
+      if (name.length < 2) { m.textContent = "Please type your name."; return; }
+      if (choice === "declined" && !confirm("Decline this estimate?")) return;
+      Array.prototype.forEach.call(f.querySelectorAll("button"), function (b) { b.disabled = true; });
+      m.textContent = "Saving…";
+      rpc("public_estimate_decide", { p_token: token, p_decision: choice, p_name: name }).then(load).catch(function (err) {
+        m.textContent = err.message; Array.prototype.forEach.call(f.querySelectorAll("button"), function (b) { b.disabled = false; });
+      });
+    });
+  }
+  function load() { return rpc("public_estimate", { p_token: token }).then(render); }
+  if (!/^[0-9a-f]{64}$/.test(token)) render({ error: "invalid" });
+  else load().catch(function () { show('<div class="card bad"><h1>Couldn\'t load the estimate</h1><p>Check your internet connection and reload the page.</p></div>'); });
+})();
+</script>
+</body>
+</html>

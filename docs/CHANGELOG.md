@@ -72,3 +72,11 @@ Supabase starter: sign-in, shop creation, customers, bikes, tickets, first RLS p
 - Tech library → "Describe the problem": plain-word complaint → which guided diagnosis to start, matching error codes (using the bike's motor system), likely parts; battery-danger words show the 911 warning first.
 - New ticket: suggestions appear live under the complaint box. Ticket page: Tech help shows suggestions from the complaint, with Add-to-ticket kept.
 - Runs entirely in the browser on eRideID's own library; nothing is sent anywhere.
+
+## 2026-12-02 · Customer texts, emails and approve-by-link
+- Customers: "OK to text" / "OK to email" consent ticks; STOP replies turn texting off for good.
+- Ticket → Message the customer: Ready for pickup, Waiting for parts, custom message, and "Send estimate to approve" (private link, 14 days).
+- /approve/: customer sees shop, bike, line items, total; types their name and approves or declines; the ticket updates itself.
+- Settings → Customer messages: shop phone (added to texts), reply-to email, whether texting/email are switched on.
+- sql/012 (+ checks in sql/013), Edge Function `notify` (Twilio/Resend), limits: 300 messages/shop/day, 10/ticket/day.
+- Open tickets refresh themselves every 30 s (approvals arrive without reopening).
