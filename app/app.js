@@ -167,7 +167,7 @@
       '<div><div class="top no-print"><form data-form="search" class="search" role="search"><label class="hidden" for="q">Search tickets</label>' +
       '<input id="q" name="q" type="search" placeholder="Search ticket #, customer, phone, bike, serial…  (press /)" value="' + esc(searchVal) + '"></form>' +
       '<button class="btn lime camscan" type="button" data-action="camera" aria-label="Scan a QR code with the camera">📷 Scan</button>' +
-      '<label class="hidden" for="scan">Scan</label><input id="scan" class="scan" placeholder="▣ USB scanner (F2)" autocomplete="off" spellcheck="false" aria-describedby="scanhelp">' +
+      '<label class="hidden" for="scan">Scan</label><input id="scan" class="scan" placeholder="▣ Scan a label (or just scan anywhere)" autocomplete="off" spellcheck="false" aria-describedby="scanhelp">' +
       '<span id="scanhelp" class="hidden">Click here, then scan a bike passport QR code, a ticket number or a serial number.</span></div>' +
       '<main class="content" id="main">' +
       billingBanner() +
@@ -879,12 +879,29 @@
     }
     tick();
   }
+  // USB/Bluetooth scanners "type" the code very fast and press Enter. Catch that
+  // anywhere on the page (not only in the scan box), unless someone is typing in a field.
+  var wedge = { buf: "", last: 0, fast: 0 };
+  function editable(el) { return el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable); }
   document.addEventListener("keydown", function (e) {
     var el = e.target;
     if (el && el.id === "scan" && (e.key === "Enter" || e.key === "Tab")) { e.preventDefault(); clearTimeout(scanTimer); doScan(el); return; }
+    if (!editable(el) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      var now = Date.now(), gap = now - wedge.last;
+      if (e.key.length === 1) {
+        if (gap > 80) { wedge.buf = ""; wedge.fast = 0; } else wedge.fast++;
+        wedge.buf += e.key; wedge.last = now;
+        if (wedge.fast > 0) { e.preventDefault(); return; } // part of a scan: don't trigger shortcuts like "/"
+      } else if ((e.key === "Enter" || e.key === "Tab") && gap < 120 && wedge.buf.length >= 4 && wedge.fast >= wedge.buf.length - 2) {
+        e.preventDefault(); var code = wedge.buf; wedge.buf = ""; wedge.fast = 0; handleScanText(code, false); return;
+      }
+    }
     if (e.key === "Escape" && cam) { closeCamera(); return; }
     if (e.key === "F2") { var s = document.getElementById("scan"); if (s) { e.preventDefault(); s.focus(); } }
-    if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test((el && el.tagName) || "")) { var q = document.getElementById("q"); if (q) { e.preventDefault(); q.focus(); } }
+    if (e.key === "/" && !editable(el)) {
+      // wait a moment: a scanned web address starts with letters then "/", typed in milliseconds
+      setTimeout(function () { if (wedge.fast === 0 && !editable(document.activeElement)) { var q = document.getElementById("q"); if (q) q.focus(); } }, 60);
+    }
   });
   // Scanners without an Enter suffix: resolve once typing stops on something code-shaped.
   document.addEventListener("input", function (e) {
