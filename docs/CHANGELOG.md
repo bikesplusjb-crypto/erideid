@@ -58,3 +58,12 @@ Supabase starter: sign-in, shop creation, customers, bikes, tickets, first RLS p
 - From a ticket: Tech help card opens diagnosis, codes filtered to the vehicle's motor system, recall check by brand; "Add to ticket" saves findings to the ticket activity; checklist drops into inspection findings.
 - Bikes can be e-bikes, e-scooters or other, with a motor system (sql/008_vehicles.sql).
 - Edit content in library/, then `node tools/build-library.js && node tools/build-app.js`.
+
+## 2026-12-02 · Pre-launch hardening
+- USB/Bluetooth scanners work anywhere on the page (not only in the scan box).
+- Error log: crashes and failed saves are reported (no customer data) and listed on Admin → App errors; max 30/user/hour, kept 90 days (sql/009).
+- Background refresh fetches only changed records; full reload every 10 minutes and on "Refresh now".
+- Database: 29 indexes added, 2 security rules rewritten to the faster form (same meaning) (sql/009, checks in sql/010).
+- Offline helper (app/sw.js): app opens on bad Wi-Fi; always newest version when online.
+- Phone numbers checked and tidied; warning when a new customer has an existing customer's phone.
+- GitHub Actions runs app + database checks on every push (.github/workflows/tests.yml).

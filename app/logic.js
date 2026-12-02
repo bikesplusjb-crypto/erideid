@@ -186,7 +186,29 @@
 
   function ticketLabel(n) { return "#" + n; }
 
+  // Phone numbers: 7 to 15 digits (an "ext 12" part is kept separately).
+  // US/Canada 10-digit numbers (or 11 starting with 1) are tidied to (772) 555-0142.
+  function checkPhone(raw) {
+    var s = String(raw == null ? "" : raw).trim();
+    if (!s) return { ok: true, value: null };
+    var ext = "", m = s.match(/^(.*?)(?:\s*(?:ext\.?|x|#)\s*(\d{1,6}))$/i);
+    if (m) { s = m[1]; ext = m[2]; }
+    if (/[^0-9+().\-\s]/.test(s)) return { ok: false, message: "Phone numbers can only have digits, spaces, + ( ) - and an extension." };
+    var d = s.replace(/\D/g, "");
+    if (d.length < 7) return { ok: false, message: "That phone number is too short (needs at least 7 digits)." };
+    if (d.length > 15) return { ok: false, message: "That phone number is too long." };
+    var us = d.length === 10 ? d : (d.length === 11 && d[0] === "1" && s.trim()[0] !== "+" ? d.slice(1) : null);
+    var v = us ? "(" + us.slice(0, 3) + ") " + us.slice(3, 6) + "-" + us.slice(6) : s.replace(/\s+/g, " ").trim();
+    return { ok: true, value: v + (ext ? " ext " + ext : "") };
+  }
+  // Another customer with the same phone (last 10 digits), ignoring one id.
+  function samePhone(customers, phone, exceptId) {
+    var d = digits(phone).slice(-10);
+    if (d.length < 7) return null;
+    return (customers || []).filter(function (c) { return c.id !== exceptId && !c.archived_at && digits(c.phone).slice(-10) === d; })[0] || null;
+  }
   var api = {
+    checkPhone: checkPhone, samePhone: samePhone,
     STATUSES: STATUSES, OPEN: OPEN, TRANSITIONS: TRANSITIONS, ESTIMATE_STATUS: ESTIMATE_STATUS, ROLES: ROLES,
     statusLabel: statusLabel, nextStatuses: nextStatuses, canMove: canMove, isOpen: isOpen,
     toCents: toCents, fmt: fmt, lineCents: lineCents, totals: totals, rateUnits: rateUnits,

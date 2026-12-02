@@ -39,6 +39,25 @@
     var t = document.getElementById("toast"); t.textContent = msg; t.className = "toast" + (isErr ? " err" : "");
     clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.className = "toast hidden"; }, isErr ? 7000 : 3500);
   }
+  /* ---------------- error log ----------------
+     Crashes and unexpected save failures are sent to client_errors so the software
+     owner sees them on the Admin page. Never sends form contents or customer data:
+     only the error message, the page (#/route, no query) and the browser. */
+  var APP_VERSION = "__APP_VERSION__", reported = 0, lastReport = "";
+  function reportError(kind, err) {
+    try {
+      if (!sb || !S.user || reported >= 10) return;
+      var m = String((err && (err.message || err.reason && err.reason.message || err.error_description)) || err || "").slice(0, 480);
+      if (!m || m === lastReport) return;
+      if (/Failed to fetch|NetworkError|Load failed|JWT expired|READ_ONLY_SHOP|cancelled|AbortError/i.test(m)) return; // connection/sign-in/expected
+      lastReport = m; reported++;
+      sb.from("client_errors").insert({ shop_id: S.shop ? S.shop.id : null, kind: kind, message: m,
+        page: String(location.hash || "#/").split("?")[0].slice(0, 200), app_version: APP_VERSION,
+        user_agent: String(navigator.userAgent || "").slice(0, 300) }).then(function () {}, function () {});
+    } catch (e) {}
+  }
+  window.addEventListener("error", function (e) { if (e && e.message) reportError("crash", { message: e.message + (e.filename ? " @" + String(e.lineno) : "") }); });
+  window.addEventListener("unhandledrejection", function (e) { reportError("crash", e && e.reason); });
   function friendly(err) {
     var m = (err && (err.message || err.error_description)) || String(err || "Something went wrong.");
     if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return "Can't reach the server. Check the internet connection and try again.";
@@ -57,6 +76,24 @@
       out = out.concat(rows); if (rows.length < page) return out; from += page;
     }
   }
+  // Only the rows changed since the last refresh (with a 2-minute overlap so a save
+  // that was still finishing isn't missed). Merging by id makes the overlap harmless.
+  async function fetchChanged(table, since) {
+    var out = [], from = 0, page = 1000;
+    var after = new Date(new Date(since).getTime() - 120000).toISOString();
+    for (;;) {
+      var rows = await run(sb.from(table).select("*").eq("shop_id", S.shop.id).gt("updated_at", after).order("updated_at", { ascending: true }).range(from, from + page - 1));
+      out = out.concat(rows); if (rows.length < page) return out; from += page;
+    }
+  }
+  function mergeRows(list, changed, order) {
+    if (!changed.length) return list;
+    var byId = {}; list.forEach(function (x) { byId[x.id] = x; });
+    changed.forEach(function (x) { byId[x.id] = x; });
+    var all = Object.keys(byId).map(function (k) { return byId[k]; });
+    return all.sort(order === "ticket_number" ? function (a, b) { return b.ticket_number - a.ticket_number; } : function (a, b) { return a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0; });
+  }
+  function newest(list) { return list.reduce(function (m, x) { return x.updated_at && x.updated_at > m ? x.updated_at : m; }, "1970-01-01T00:00:00Z"); }
   async function rpc(name, args) { return run(sb.rpc(name, args || {})); }
   function val(form, name) { var el = form.elements[name]; if (!el) return ""; return el.type === "checkbox" ? el.checked : String(el.value).trim(); }
   function download(name, text) {
@@ -115,13 +152,23 @@
     await reload();
   }
 
-  async function reload() {
-    var r = await Promise.all([fetchAll("customers"), fetchAll("bikes"), fetchAll("repair_tickets", "ticket_number"), fetchAll("inventory_items")]);
-    S.customers = r[0]; S.bikes = r[1]; S.tickets = r[2]; S.items = r[3];
+  // Full load the first time, after switching shops and every 10 minutes; otherwise
+  // only what changed. (Rows in these four tables are archived, never deleted.)
+  var lastFull = 0, fullShop = null;
+  async function reload(full) {
+    var tables = [["customers", "customers"], ["bikes", "bikes"], ["repair_tickets", "tickets", "ticket_number"], ["inventory_items", "items"]];
+    if (full || !S.loaded || fullShop !== S.shop.id || Date.now() - lastFull > 600000) {
+      var r = await Promise.all(tables.map(function (t) { return fetchAll(t[0], t[2]); }));
+      tables.forEach(function (t, i) { S[t[1]] = r[i]; });
+      lastFull = Date.now(); fullShop = S.shop.id;
+    } else {
+      var ch = await Promise.all(tables.map(function (t) { return fetchChanged(t[0], newest(S[t[1]] || [])); }));
+      tables.forEach(function (t, i) { S[t[1]] = mergeRows(S[t[1]] || [], ch[i], t[2]); });
+    }
     var shop = await run(sb.from("shops").select("*").eq("id", S.shop.id));
     if (shop[0]) S.shop = shop[0];
     try { var b = await rpc("shop_billing", { p_shop: S.shop.id }); S.billing = (b && b[0]) || null; } catch (e) { S.billing = null; }
-    try { S.isAdmin = !!(await rpc("is_platform_admin")); } catch (e) { S.isAdmin = false; }
+    if (lastFull === 0 || Date.now() - lastFull < 5000) { try { S.isAdmin = !!(await rpc("is_platform_admin")); } catch (e) { S.isAdmin = false; } }
     S.loaded = true;
   }
 
@@ -643,8 +690,9 @@
   /* ---------------- admin (software owner only) ---------------- */
   var ADM = null;
   async function loadAdmin() {
-    ADM = { shops: [], reqs: [], err: null };
+    ADM = { shops: [], reqs: [], errors: [], err: null };
     try { ADM.shops = await rpc("admin_overview"); ADM.reqs = await rpc("admin_access_requests"); } catch (e) { ADM.err = friendly(e); }
+    try { ADM.errors = await rpc("admin_errors", { p_limit: 100 }); } catch (e) { ADM.errors = []; }
   }
   function vAdmin(q) {
     if (!S.isAdmin) return notFound();
@@ -683,7 +731,19 @@
           return "<tr><td class=small>" + day(q2.created_at) + "</td><td><b>" + esc(q2.shop_name) + "</b></td><td>" + esc(q2.contact_name || "") + '<br><a href="mailto:' + esc(q2.email) + '">' + esc(q2.email) + "</a>" + (q2.phone ? "<br>" + esc(q2.phone) : "") +
             "</td><td>" + esc(q2.city || "") + "</td><td>" + esc(q2.weekly_repairs || "") + '</td><td class="small">' + esc(q2.message || "") + "</td>" +
             '<td><select aria-label="Request status" data-action-change="reqstatus" data-id="' + q2.id + '">' + ["new", "contacted", "onboarded", "declined"].map(function (o) { return '<option value="' + o + '"' + (o === q2.status ? " selected" : "") + ">" + o[0].toUpperCase() + o.slice(1) + "</option>"; }).join("") + "</select></td></tr>";
-        }).join("") + "</tbody></table></div>" : '<div class="empty">No requests yet.</div>') + "</div>";
+        }).join("") + "</tbody></table></div>" : '<div class="empty">No requests yet.</div>') + "</div>" + adminErrors();
+  }
+  function adminErrors() {
+    var e = ADM.errors || [], day7 = Date.now() - 7 * 864e5;
+    var recent = e.filter(function (x) { return new Date(x.created_at).getTime() > day7; }).length;
+    return '<div class="card" id="errors"><h2>App errors <span class="small muted">' + recent + " in the last 7 days</span></h2>" +
+      '<p class="small muted">Crashes and failed saves reported by shops\' browsers. No customer data is sent: only the error, the screen and the browser.</p>' +
+      (e.length ? '<div class="tablewrap"><table><thead><tr><th>When</th><th>Shop / user</th><th>Type</th><th>Error</th><th>Screen</th><th>Browser</th></tr></thead><tbody>' +
+        e.map(function (x) {
+          var ua = String(x.user_agent || ""), br = /iPhone|iPad/.test(ua) ? "iPhone/iPad" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac/.test(ua) ? "Mac" : "Other";
+          return '<tr><td class="small">' + esc(when(x.created_at)) + "</td><td>" + esc(x.shop_name || "—") + '<br><span class="small muted">' + esc(x.user_email || "") + "</span></td><td>" + esc(x.kind) +
+            '</td><td class="small mono">' + esc(x.message) + '</td><td class="small">' + esc(x.page || "") + '</td><td class="small" title="' + esc(ua) + '">' + esc(br) + '<br><span class="muted">v' + esc(x.app_version || "?") + "</span></td></tr>";
+        }).join("") + "</tbody></table></div>" : '<div class="empty">No errors reported.</div>') + "</div>";
   }
 
   function paidNotice() {
@@ -914,7 +974,7 @@
   var busy = false;
   async function act(fn, okMsg) {
     if (busy) return; busy = true;
-    try { await fn(); if (okMsg) toast(okMsg); } catch (e) { toast(friendly(e), true); } finally { busy = false; }
+    try { await fn(); if (okMsg) toast(okMsg); } catch (e) { toast(friendly(e), true); if (e && (e.code || e instanceof TypeError || e instanceof ReferenceError)) reportError("save", e); } finally { busy = false; }
   }
   function num(s, label, allowNeg) {
     var c = L.toCents(s);
@@ -960,7 +1020,7 @@
       case "demo": return act(async function () { var s = await rpc("create_demo_shop"); await loadMemberships(); await useShop(s); location.hash = "#/dashboard"; await render(); }, "Demo shop opened.");
       case "retry": S.loaded = false; return render();
       case "clearscan": S.scan = null; return render();
-      case "refreshnow": return act(async function () { await refresh(); }, "Up to date.");
+      case "refreshnow": return act(async function () { await reload(true); await render(); }, "Up to date.");
       case "camera": return openCamera();
       case "closecam": return closeCamera();
       case "print": return window.print();
@@ -1123,11 +1183,23 @@
         await render();
       }, "Note added.");
       case "addcustomer": return act(async function () {
-        var rows = await run(sb.from("customers").insert({ shop_id: S.shop.id, name: val(f, "name"), phone: val(f, "phone") || null, email: val(f, "email") || null }).select());
+        var ph = L.checkPhone(val(f, "phone")); if (!ph.ok) throw new Error(ph.message);
+        var dup = ph.value && L.samePhone(S.customers, ph.value);
+        if (dup && !val(f, "dupok")) {
+          var w = f.querySelector(".dupwarn") || f.appendChild(document.createElement("div"));
+          w.className = "banner pilot small dupwarn"; w.setAttribute("role", "alert");
+          w.innerHTML = "<b>Already a customer with this phone:</b> <a href=\"#/customer/" + dup.id + "\">" + esc(dup.name) + "</a>. " +
+            '<label style="display:inline-flex;gap:6px;align-items:center;margin-left:6px"><input type="checkbox" name="dupok"> Save as a new customer anyway</label>';
+          throw new Error("This phone number belongs to " + dup.name + ". Open them, or tick “Save as a new customer anyway”.");
+        }
+        var rows = await run(sb.from("customers").insert({ shop_id: S.shop.id, name: val(f, "name"), phone: ph.value, email: val(f, "email") || null }).select());
         await reload(); location.hash = "#/customer/" + rows[0].id;
       }, "Customer saved.");
       case "editcustomer": return act(async function () {
-        await run(sb.from("customers").update({ name: val(f, "name"), phone: val(f, "phone") || null, email: val(f, "email") || null, notes: val(f, "notes") || null }).eq("id", id)); await refresh();
+        var ph = L.checkPhone(val(f, "phone")); if (!ph.ok) throw new Error(ph.message);
+        await run(sb.from("customers").update({ name: val(f, "name"), phone: ph.value, email: val(f, "email") || null, notes: val(f, "notes") || null }).eq("id", id)); await refresh();
+        var other = ph.value && L.samePhone(S.customers, ph.value, id);
+        if (other) toast("Saved. Note: " + other.name + " has the same phone number.");
       }, "Saved.");
       case "addbike": case "editbike": return act(async function () {
         var brand = val(f, "brand"), model = val(f, "model");
@@ -1226,5 +1298,5 @@
   document.addEventListener("visibilitychange", function () { if (!document.hidden) autoRefresh(); });
   window.addEventListener("focus", autoRefresh);
 
-  boot().catch(function (e) { window.__ebpStarted = true; $root.innerHTML = '<div class="auth"><div class="card banner err">' + esc(friendly(e)) + "</div></div>"; });
+  boot().catch(function (e) { window.__ebpStarted = true; reportError("startup", e); $root.innerHTML = '<div class="auth"><div class="card banner err">' + esc(friendly(e)) + "</div></div>"; });
 })();

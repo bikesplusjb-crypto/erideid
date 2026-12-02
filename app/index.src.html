@@ -195,5 +195,11 @@ td.num,th.num{text-align:right;white-space:nowrap}
 <!--INLINE library.js-->
 <!--INLINE-TEXT erx-scan-src vendor/erx-scan-140.js-->
 <!--INLINE app.js-->
+<script>
+/* Save the app on this device so it opens even on bad Wi-Fi (see sw.js). */
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(function () {}); });
+}
+</script>
 </body>
 </html>

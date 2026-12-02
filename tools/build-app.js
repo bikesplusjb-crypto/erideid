@@ -12,14 +12,21 @@ function read(rel) {
   return s;
 }
 
+// Version shown in error reports: a short fingerprint of the app's own files.
+function version() {
+  const h = require("crypto").createHash("sha256");
+  ["index.src.html", "app.js", "logic.js", "library.js", "config.js"].forEach(f => h.update(fs.readFileSync(path.join(APP, f))));
+  return h.digest("hex").slice(0, 8);
+}
+
 function build() {
   let html = fs.readFileSync(path.join(APP, "index.src.html"), "utf8");
   html = html.replace(/<!--INLINE-TEXT (\S+) (\S+)-->/g, (_, id, rel) => `<script type="text/plain" id="${id}">\n${read(rel)}\n</script>`);
-  html = html.replace(/<!--INLINE (\S+)-->/g, (_, rel) => `<script>/* ${rel} */\n${read(rel)}\n</script>`);
+  html = html.replace(/<!--INLINE (\S+)-->/g, (_, rel) => `<script>/* ${rel} */\n${read(rel).split("__APP_VERSION__").join(version())}\n</script>`);
   return html.replace(/^<!DOCTYPE html>\n/i, "<!DOCTYPE html>\n<!-- Built by tools/build-app.js from app/index.src.html. Edit that file, then run: node tools/build-app.js -->\n");
 }
 
-module.exports = { build };
+module.exports = { build, version };
 if (require.main === module) {
   fs.writeFileSync(path.join(APP, "index.html"), build());
   console.log("app/index.html built (" + Math.round(fs.statSync(path.join(APP, "index.html")).size / 1024) + " KB)");

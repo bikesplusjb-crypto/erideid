@@ -113,6 +113,25 @@ console.log("Billing");
 }
 
 
+/* ---------- 3b. phone numbers ---------- */
+console.log("Phone numbers");
+{
+  const L = require("../app/logic.js"); let bad = 0; const eq = (a, b, m) => { if (a !== b) { bad++; fail("phone: " + m + " → got " + JSON.stringify(a)); } };
+  eq(L.checkPhone("7725550142").value, "(772) 555-0142", "10 digits tidied");
+  eq(L.checkPhone("1-772-555-0142").value, "(772) 555-0142", "leading 1 dropped");
+  eq(L.checkPhone("(772) 555-0142 ext 12").value, "(772) 555-0142 ext 12", "extension kept");
+  eq(L.checkPhone("+44 20 7946 0958").value, "+44 20 7946 0958", "international kept as typed");
+  eq(L.checkPhone("").value, null, "blank allowed");
+  eq(L.checkPhone("555-12").ok, false, "too short refused");
+  eq(L.checkPhone("call me").ok, false, "letters refused");
+  eq(L.checkPhone("1234567890123456").ok, false, "too long refused");
+  const cs = [{ id: "a", name: "Ann", phone: "(772) 555-0142" }, { id: "b", name: "Old", phone: "7725550199", archived_at: "2026-01-01" }];
+  eq((L.samePhone(cs, "772.555.0142") || {}).name, "Ann", "same number in another format found");
+  eq(L.samePhone(cs, "772.555.0142", "a"), null, "the customer being edited isn't their own duplicate");
+  eq(L.samePhone(cs, "7725550199"), null, "archived customers ignored");
+  if (!bad) ok("phone numbers checked and tidied; duplicate phones spotted");
+}
+
 /* ---------- 4. tech library ---------- */
 console.log("Tech library");
 {
