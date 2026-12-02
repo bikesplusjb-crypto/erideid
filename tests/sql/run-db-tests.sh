@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../.."
 q() { psql "$PGURL" -v ON_ERROR_STOP=1 -q "$@"; }
 q -f tests/sql/supabase_stub.sql
 for f in sql/001_schema_rls.sql sql/002_build28.sql sql/004_tighten_permissions.sql sql/005_access_requests.sql \
-         sql/006_billing_admin.sql sql/008_vehicles.sql sql/009_speed_and_error_log.sql; do
+         sql/006_billing_admin.sql sql/008_vehicles.sql sql/009_speed_and_error_log.sql sql/011_more_indexes.sql; do
   echo "loading $f"; q -f "$f" >/dev/null
 done
 fail=0

@@ -66,7 +66,7 @@ begin
     r := r || format('%s|The software owner sees errors with shop name and email|%s match', case when k = 1 then 'PASS' else 'FAIL' end, k);
     execute 'reset role';
 
-    select count(*) into k from pg_indexes where schemaname = 'public' and indexname in ('repair_tickets_bike', 'part_usage_ticket', 'bikes_shop_updated', 'shop_members_user');
+    select count(*) into k from pg_indexes where schemaname = 'public' and indexname in ('repair_tickets_bike', 'part_usage_ticket_fk', 'bikes_shop_updated', 'shop_members_user');
     r := r || format('%s|Speed indexes are in place|%s of 4', case when k = 4 then 'PASS' else 'FAIL' end, k);
     raise exception 'ebp_test_rollback';
   exception when others then
