@@ -93,6 +93,8 @@ section{padding:clamp(56px,8vw,96px) 0}
 @media(max-width:900px){.features{grid-template-columns:1fr 1fr}}
 @media(max-width:600px){.features{grid-template-columns:1fr}}
 .alt{background:var(--wash)}
+.tour{padding-top:56px;padding-bottom:8px}.tour .sec-h{text-align:center;margin:0 auto 26px}
+.tour video{display:block;width:100%;max-width:1040px;margin:0 auto;border-radius:16px;box-shadow:0 24px 60px rgba(11,27,43,.22);background:#0B1B2B;aspect-ratio:16/9}
 .checkbar{background:var(--teal-bg);border-top:1px solid #BDEDE6}
 .checkbar .wrap{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding-top:22px;padding-bottom:22px}
 .checkbar p{margin:0;flex:1 1 280px;font-size:16px}.checkbar p b{font-family:var(--f-head);font-size:19px;display:block}
@@ -178,7 +180,7 @@ footer .links{display:flex;gap:20px;flex-wrap:wrap}
   <div class="wrap bar">
     <a class="logo" href="./" aria-label="eRideID home"><img src="favicon.svg" alt=""><b>eRide<span>ID</span></b></a>
     <nav class="nav" aria-label="Main">
-      <a href="#features">Features</a><a href="#theft">Theft protection</a><a href="#how">How it works</a><a href="#pricing">Pricing</a><a href="#security">Your data</a><a href="#faq">FAQ</a>
+      <a href="#tour">Tour</a><a href="#features">Features</a><a href="#theft">Theft protection</a><a href="#how">How it works</a><a href="#pricing">Pricing</a><a href="#security">Your data</a><a href="#faq">FAQ</a>
     </nav>
     <a class="btn ghost" href="app/">Staff sign in</a>
     <a class="btn primary" href="app/">Start free trial</a>
@@ -236,6 +238,15 @@ footer .links{display:flex;gap:20px;flex-wrap:wrap}
   <span>Any brand, any motor system</span>
   <span>Stolen-bike alerts across every shop</span>
 </div></div>
+
+<section id="tour" class="tour">
+  <div class="wrap">
+    <div class="sec-h"><p class="eyebrow">See it in one minute</p><h2>A quick tour of eRideID</h2></div>
+    <video controls muted playsinline preload="none" poster="media/erideid-tour.jpg" aria-label="One-minute tour of eRideID">
+      <source src="media/erideid-tour.mp4" type="video/mp4">
+    </video>
+  </div>
+</section>
 
 <section id="theft" class="theft">
   <div class="wrap grid">
