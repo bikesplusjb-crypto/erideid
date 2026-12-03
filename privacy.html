@@ -21,7 +21,7 @@ p,li{color:#2B3A4A}.muted{color:#5B6776;font-size:15px}a{color:#0E8A7E}
 <header><div class="wrap"><a href="./"><img src="favicon.svg" alt="">eRideID</a></div></header>
 <main class="wrap">
 <h1>Privacy</h1>
-<p class="muted">Last updated November 30, 2026 (payments section added)</p>
+<p class="muted">Last updated December 3, 2026 (sticker page, stolen-bike reports and customer messages added)</p>
 
 <h2>The request form on this site</h2>
 <p>When you request access we store what you type: shop name, your name, email, phone, city, rough repair volume and your message, plus the date. We use it only to contact you about eRideID. We don't sell it or share it for marketing.</p>
@@ -30,6 +30,14 @@ p,li{color:#2B3A4A}.muted{color:#5B6776;font-size:15px}a{color:#0E8A7E}
 <p>Shops that use eRideID store their own records: staff accounts, customers, bikes, repair tickets, estimates, approvals and stock. Each shop's records are visible only to that shop's staff, enforced by the database. The shop decides what it records about its customers and can export or archive its records at any time.</p>
 <p>If you're a customer of a shop that uses eRideID, that shop is responsible for your information. Contact the shop with questions about what it holds.</p>
 <p>QR labels on bikes contain only a bike code. They don't contain names, phone numbers or other personal details.</p>
+
+<h2>Bike stickers and stolen-bike reports</h2>
+<p>Anyone who scans a bike's QR sticker sees whether the bike is registered or reported stolen, the bike's make, model, colour and year, and the name and phone number of the shop that registered it. The page never shows the owner's name, phone, email, address or the bike's serial number.</p>
+<p>If you send a message from the sticker page, we store your message, the time and, only if you choose to add them, your location and your phone or email. Only the shop that registered the bike can read it, so it can reach the owner. Don't include anything you don't want that shop to see.</p>
+<p>When a shop reports a bike stolen, other eRideID shops can see that it's reported stolen, the bike's make, model, colour and serial number, the police report number, and which shop to contact, so a stolen bike can be recognized if it comes in for repair. They can't see the owner's details.</p>
+
+<h2>Texts and emails from shops</h2>
+<p>Shops can send repair updates and estimate links to customers who agreed to receive them. Texts are sent through Twilio and emails through Resend, which receive the phone number or email address and the message in order to deliver it. Reply STOP to any text to stop texts from that shop.</p>
 
 <h2>Where it's stored</h2>
 <p>Information is stored with our database provider, Supabase, in the United States, and the website is hosted by Render. Connections are encrypted (HTTPS).</p>
