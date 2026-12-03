@@ -18,7 +18,7 @@ alter table public.bikes add column if not exists color text check (color is nul
 
 -- frame serials compared without spaces, dashes or case: "WTU 123-45x" = "WTU12345X"
 create or replace function public.norm_serial(p text) returns text
-language sql immutable as $$ select nullif(upper(regexp_replace(coalesce(p, ''), '[^A-Za-z0-9]', '', 'g')), '') $$;
+language sql immutable set search_path = public as $$ select nullif(upper(regexp_replace(coalesce(p, ''), '[^A-Za-z0-9]', '', 'g')), '') $$;
 
 create table if not exists public.bike_theft_reports (
   id uuid primary key default gen_random_uuid(),
