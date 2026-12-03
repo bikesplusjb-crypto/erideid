@@ -108,6 +108,13 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .printonly{display:none}
 .label{width:2.4in;border:1px dashed #999;padding:10px;text-align:center;margin:10px 0}
 .label .code{font-family:ui-monospace,Menlo,monospace;font-weight:700;font-size:15px;letter-spacing:.04em}
+.label .brand{font-weight:800;font-size:12px;letter-spacing:.08em;margin-bottom:4px}
+.label.mini{width:1in;padding:4px}.label.mini .qr{width:.8in;margin:0 auto}.label.mini .code{font-size:7px;letter-spacing:0}
+.pill.stolen{background:#B91C1C;color:#fff;font-weight:700}
+.card.theft.on{border:2px solid #B91C1C;background:#FFF5F5}.card.theft summary{cursor:pointer;min-height:32px}
+
+.activity li.unread{border-left:4px solid #B91C1C;padding-left:8px}
+.stolenscan{font-size:16px}
 .mono{font-family:ui-monospace,Menlo,monospace}
 .camscan{flex:0 0 auto;margin:0}
 .camwrap{position:fixed;inset:0;background:rgba(5,14,24,.92);z-index:60;display:grid;place-items:center;padding:16px}
@@ -13233,7 +13240,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
      Crashes and unexpected save failures are sent to client_errors so the software
      owner sees them on the Admin page. Never sends form contents or customer data:
      only the error message, the page (#/route, no query) and the browser. */
-  var APP_VERSION = "fa803c49", reported = 0, lastReport = "";
+  var APP_VERSION = "23c41da7", reported = 0, lastReport = "";
   function reportError(kind, err) {
     try {
       if (!sb || !S.user || reported >= 10) return;
@@ -13295,6 +13302,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   function custName(id) { var c = byId(S.customers, id); return c ? c.name : "—"; }
   function bikeName(b) { if (!b) return "—"; return b.name || [b.brand, b.model].filter(Boolean).join(" ") || "Bike"; }
   function bikeById(id) { return byId(S.bikes, id); }
+  function theftOf(bikeId) { return (S.thefts || []).filter(function (x) { return x.bike_id === bikeId; })[0] || null; }
+  function stolenPill(b) { return b && theftOf(b.id) ? ' <span class="pill stolen">STOLEN</span>' : ""; }
+  var PASSPORT_URL = "https://erideid.com/p/?c=";
   function statusPill(s) { return '<span class="pill s-' + esc(s) + '">' + esc(L.statusLabel(s)) + "</span>"; }
   function estPill(s) { return '<span class="pill e-' + esc(s) + '">' + esc(L.ESTIMATE_STATUS[s] || s) + "</span>"; }
   function flags(t) { return (t.safety_flag ? ' <span class="safety" title="Safety concern">SAFETY</span>' : "") + (t.priority === "rush" ? ' <span class="rush">RUSH</span>' : ""); }
@@ -13357,6 +13367,12 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     }
     var shop = await run(sb.from("shops").select("*").eq("id", S.shop.id));
     if (shop[0]) S.shop = shop[0];
+    try {
+      var tr = await Promise.all([
+        run(sb.from("bike_theft_reports").select("*").eq("shop_id", S.shop.id).is("recovered_at", null)),
+        run(sb.from("bike_tips").select("*").eq("shop_id", S.shop.id).order("created_at", { ascending: false }).limit(200))]);
+      S.thefts = tr[0]; S.tips = tr[1];
+    } catch (e) { S.thefts = S.thefts || []; S.tips = S.tips || []; }
     try { var b = await rpc("shop_billing", { p_shop: S.shop.id }); S.billing = (b && b[0]) || null; } catch (e) { S.billing = null; }
     if (lastFull === 0 || Date.now() - lastFull < 5000) { try { S.isAdmin = !!(await rpc("is_platform_admin")); } catch (e) { S.isAdmin = false; } }
     S.loaded = true;
@@ -13419,8 +13435,17 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       return '<div class="banner pilot scanresult" role="status"><b>Ticket #' + t.ticket_number + "</b> · " + esc(bikeName(bikeById(t.bike_id))) + " · " + statusPill(t.status) +
         ' <a class="btn small" href="#/ticket/' + t.id + '">Open ticket</a> <button class="btn ghost small" data-action="clearscan">Dismiss</button></div>';
     }
+    if (r.kind === "network") {
+      var n = r.hit;
+      return '<div class="banner err scanresult stolenscan" role="alert"><b>⚠ REPORTED STOLEN.</b> ' + esc(n.vehicle) + (n.color ? ", " + esc(n.color) : "") +
+        " was reported stolen on " + esc(when(n.reported_at)) + " by " + esc(n.reporting_shop) + (n.reporting_shop_phone ? " · " + esc(n.reporting_shop_phone) : "") +
+        (n.police_report ? " · police report " + esc(n.police_report) : "") + ". <b>Don't hand it back or buy it.</b> Keep the person talking only if it's safe, and call that shop or the police non-emergency line." +
+        ' <button class="btn ghost small" data-action="clearscan">Dismiss</button></div>';
+    }
     var b = r.bike;
     var open = S.tickets.filter(function (t) { return t.bike_id === b.id && L.isOpen(t.status); });
+    if (theftOf(b.id)) return '<div class="banner err scanresult stolenscan" role="alert"><b>⚠ ' + esc(bikeName(b)) + " is reported stolen</b> (your shop's report). Owner on file: " + esc(custName(b.customer_id)) +
+      '. Call the owner before releasing it. <a class="btn small" href="#/bike/' + b.id + '">Open bike</a> <button class="btn ghost small" data-action="clearscan">Dismiss</button></div>';
     return '<div class="banner pilot scanresult" role="status"><b>' + esc(bikeName(b)) + "</b> <span class=\"mono small\">" + esc(b.passport_code) + "</span> · owner on file: " + esc(custName(b.customer_id)) +
       (open.length ? " · open ticket " + open.map(function (t) { return '<a href="#/ticket/' + t.id + '">#' + t.ticket_number + "</a>"; }).join(", ") : " · no open ticket") +
       ' <a class="btn small" href="#/bike/' + b.id + '">Open bike</a> <a class="btn lime small" href="#/newticket?bike=' + b.id + '">New ticket</a> <button class="btn ghost small" data-action="clearscan">Dismiss</button></div>';
@@ -13434,6 +13459,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var low = S.items.filter(L.isLowStock);
     var recent = S.tickets.slice().sort(function (a, b) { return a.updated_at < b.updated_at ? 1 : -1; }).slice(0, 8);
     return '<div class="row" style="margin-bottom:12px"><h1>Dashboard</h1><span><button class="btn" type="button" data-action="camera">📷 Scan a bike</button><a class="btn lime" href="#/newticket">+ New ticket</a></span></div>' +
+      theftAlerts() +
       '<div class="stats"><a class="stat" href="#/queue"><span class="muted small">Open tickets</span><b>' + open.length + "</b></a>" +
       '<a class="stat' + (safety ? " alert" : "") + '" href="#/queue?safety=1"><span class="muted small">Safety flagged</span><b>' + safety + "</b></a>" +
       L.OPEN.map(function (s) { return '<a class="stat" href="#/queue?status=' + s + '"><span class="muted small">' + esc(L.statusLabel(s)) + "</span><b>" + (counts[s] || 0) + "</b></a>"; }).join("") + "</div>" +
@@ -13447,6 +13473,13 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         return '<tr class="click" data-href="#/item/' + i.id + '"><td>' + esc(i.name) + '</td><td class="num low">' + qty(i.qty_on_hand) + '</td><td class="num">' + qty(i.low_stock_threshold) + "</td></tr>";
       }).join("") + "</table>" : '<div class="empty">Nothing is low.</div>') + '</div><div class="card"><h2>Updated</h2><p class="muted small">This page refreshes itself every 30 seconds and when you come back to it, so changes made on another phone or computer show up here. Last refreshed ' +
       new Date().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", second: "2-digit" }) + '.</p><button class="btn ghost small" data-action="refreshnow">Refresh now</button></div></div>';
+  }
+  function theftAlerts() {
+    var unread = (S.tips || []).filter(function (t) { return !t.read_at; }), stolen = (S.thefts || []).length;
+    if (!unread.length && !stolen) return "";
+    return '<div class="card theft' + (unread.length ? " on" : "") + '"><h2>' + (unread.length ? "📣 " + unread.length + " new message" + (unread.length === 1 ? "" : "s") + " from sticker scans" : "Theft watch") + "</h2>" +
+      (stolen ? '<p class="small">' + stolen + " bike" + (stolen === 1 ? " is" : "s are") + " reported stolen: " + (S.thefts || []).map(function (t) { var b = bikeById(t.bike_id); return b ? '<a href="#/bike/' + b.id + '">' + esc(bikeName(b)) + "</a>" : ""; }).join(", ") + ".</p>" : "") +
+      (unread.length ? tipList(unread.slice(0, 5)) + '<button class="btn ghost small" data-action="tipsread">Mark all read</button>' : "") + "</div>";
   }
   function recentAdded() {
     var list = S.customers.map(function (c) { return { t: c.created_at, html: 'Customer <a href="#/customer/' + c.id + '"><b>' + esc(c.name) + "</b></a>" }; })
@@ -13772,6 +13805,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       '<div><label>Vehicle</label><select name="vehicle_type">' + VEHICLE_TYPES.map(function (v) { return '<option value="' + v[0] + '"' + (vt === v[0] ? " selected" : "") + ">" + v[1] + "</option>"; }).join("") + "</select></div>" +
       '<div><label>Motor system</label><select name="drive_system"><option value="">Not sure / other</option>' + (window.ERXLib ? window.ERXLib.systems() : []).map(function (x) { return '<option value="' + x[0] + '"' + (b.drive_system === x[0] ? " selected" : "") + ">" + esc(x[1]) + "</option>"; }).join("") + "</select></div>" +
       '<div><label>Brand</label><input name="brand" maxlength="80" value="' + esc(b.brand || "") + '"></div><div><label>Model</label><input name="model" maxlength="120" value="' + esc(b.model || "") + '"></div>' +
+      '<div><label>Colour</label><input name="color" maxlength="40" value="' + esc(b.color || "") + '" placeholder="Matte black, red…"></div>' +
       '<div><label>Year</label><input name="model_year" maxlength="4" inputmode="numeric" value="' + esc(b.model_year || "") + '"></div>' +
       '<div><label>Type</label><input name="bike_type" maxlength="60" list="biketypes" value="' + esc(b.bike_type || "") + '" placeholder="Commuter, fat tire, folding…"></div>' +
       '<div><label>Serial number (private)</label><input name="serial_number" maxlength="80" value="' + esc(b.serial_number || "") + '" autocomplete="off"></div>' +
@@ -13785,7 +13819,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var term = (q.s || "").toLowerCase();
     var list = S.bikes.filter(function (b) { return q.archived === "1" || !b.archived_at; }).filter(function (b) {
       if (!term) return true;
-      return [b.name, b.brand, b.model, b.serial_number, b.passport_code, custName(b.customer_id), vehicleLabel(b), driveName(b.drive_system)].join(" ").toLowerCase().indexOf(term) !== -1;
+      return [b.name, b.brand, b.model, b.color, b.serial_number, b.passport_code, custName(b.customer_id), vehicleLabel(b), driveName(b.drive_system)].join(" ").toLowerCase().indexOf(term) !== -1;
     });
     return '<div class="row" style="margin-bottom:12px"><h1>Bikes &amp; scooters</h1><button class="btn ghost" data-action="export" data-what="bikes">Export CSV</button></div>' +
       '<div class="card"><h2>Add a bike or scooter</h2><form data-form="addbike">' + bikeFields(null, q.customer) + '<button class="btn lime" type="submit">Save bike</button></form>' +
@@ -13793,7 +13827,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       '<div class="card"><form data-form="bikefilter" class="row" style="justify-content:flex-start"><div style="flex:1 1 260px"><label for="bf">Find</label><input id="bf" name="s" type="search" value="' + esc(q.s || "") + '" placeholder="brand, model, serial, passport, owner"></div>' +
       '<label class="inline"><input type="checkbox" name="archived"' + (q.archived === "1" ? " checked" : "") + "> Show archived</label></form>" +
       (list.length ? "<table><thead><tr><th>Vehicle</th><th>Owner</th><th>Serial</th><th>Passport</th></tr></thead><tbody>" + list.map(function (b) {
-        return '<tr class="click" data-href="#/bike/' + b.id + '"><td><a href="#/bike/' + b.id + '">' + esc(bikeName(b)) + "</a>" + (b.model_year ? " " + esc(b.model_year) : "") + (b.vehicle_type && b.vehicle_type !== "ebike" ? ' <span class="pill">' + esc(vehicleLabel(b)) + "</span>" : "") + (b.archived_at ? ' <span class="pill e-superseded">archived</span>' : "") +
+        return '<tr class="click" data-href="#/bike/' + b.id + '"><td><a href="#/bike/' + b.id + '">' + esc(bikeName(b)) + "</a>" + (b.model_year ? " " + esc(b.model_year) : "") + (b.vehicle_type && b.vehicle_type !== "ebike" ? ' <span class="pill">' + esc(vehicleLabel(b)) + "</span>" : "") + (b.archived_at ? ' <span class="pill e-superseded">archived</span>' : "") + stolenPill(b) +
           "</td><td>" + esc(custName(b.customer_id)) + '</td><td class="mono small">' + esc(b.serial_number || "") + '</td><td class="mono small">' + esc(b.passport_code) + "</td></tr>";
       }).join("") + "</tbody></table>" : '<div class="empty">No bikes' + (term ? " match." : " yet.") + "</div>") + "</div>";
   }
@@ -13801,11 +13835,39 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   function vBike(id) {
     var b = bikeById(id); if (!b) return notFound();
     var tickets = S.tickets.filter(function (t) { return t.bike_id === id; });
-    return '<div class="row" style="margin-bottom:12px"><h1>' + esc(bikeName(b)) + (b.archived_at ? ' <span class="pill e-superseded">archived</span>' : "") + '</h1><span><a class="btn ghost" href="#/label/' + id + '">Print QR label</a><a class="btn lime" href="#/newticket?bike=' + id + '">+ New ticket</a></span></div>' +
+    return '<div class="row" style="margin-bottom:12px"><h1>' + esc(bikeName(b)) + (b.archived_at ? ' <span class="pill e-superseded">archived</span>' : "") + stolenPill(b) + '</h1><span><a class="btn ghost" href="#/label/' + id + '">Print QR label</a><a class="btn lime" href="#/newticket?bike=' + id + '">+ New ticket</a></span></div>' +
       '<div class="card"><form data-form="editbike" data-id="' + id + '">' + bikeFields(b) + '<label>Notes</label><textarea name="notes" maxlength="2000">' + esc(b.notes || "") + "</textarea>" +
       '<button class="btn" type="submit">Save</button> <button class="btn ghost" type="button" data-action="archive" data-table="bikes" data-id="' + id + '" data-on="' + (b.archived_at ? "0" : "1") + '">' + (b.archived_at ? "Restore" : "Archive") + "</button></form></div>" +
+      theftCard(b) +
       '<div class="card"><h2>Tech help</h2><p class="small muted">' + esc(vehicleLabel(b)) + (b.drive_system ? " · " + esc(driveName(b.drive_system)) + " motor system" : " · set the motor system above to filter error codes") + "</p>" + techLinks(b, null) + "</div>" +
       '<div class="card"><h2>Service history</h2>' + ticketTable(tickets) + "</div>";
+  }
+  function tipList(list) {
+    if (!list.length) return '<div class="empty">No messages yet.</div>';
+    var KIND = { found: "Found it", seen: "Saw it", other: "Message" };
+    return '<ul class="activity">' + list.map(function (t) {
+      var b = bikeById(t.bike_id);
+      return "<li" + (t.read_at ? "" : ' class="unread"') + "><b>" + esc(KIND[t.kind] || "Message") + "</b>" + (t.while_stolen ? ' <span class="pill stolen">while stolen</span>' : "") +
+        (b ? ' · <a href="#/bike/' + b.id + '">' + esc(bikeName(b)) + "</a>" : "") + ' <span class="small muted">' + when(t.created_at) + "</span><br>" + esc(t.message) +
+        (t.contact ? '<br><span class="small">Contact: ' + esc(t.contact) + "</span>" : "") +
+        (t.lat != null && t.lng != null ? '<br><a class="small" target="_blank" rel="noopener" href="https://maps.google.com/?q=' + encodeURIComponent(t.lat + "," + t.lng) + '">📍 Open location in Maps</a>' : "") + "</li>";
+    }).join("") + "</ul>";
+  }
+  function theftCard(b) {
+    var th = theftOf(b.id), tips = (S.tips || []).filter(function (t) { return t.bike_id === b.id; });
+    var unread = tips.filter(function (t) { return !t.read_at; }).length;
+    var tipsHtml = tips.length ? "<h3>Messages from people who scanned the sticker" + (unread ? ' <span class="pill stolen">' + unread + " new</span>" : "") + "</h3>" + tipList(tips) +
+      (unread ? '<button class="btn ghost small" data-action="tipsread">Mark messages read</button>' : "") : "";
+    if (th) {
+      return '<div class="card theft on"><h2>⚠ Reported stolen</h2><p>Reported ' + esc(when(th.reported_at)) + (th.police_report ? " · police report <b>" + esc(th.police_report) + "</b>" : " · no police report number yet") + "</p>" +
+        (th.note ? "<p>" + esc(th.note) + "</p>" : "") +
+        '<p class="small">Anyone who scans the sticker now sees a red <b>REPORTED STOLEN</b> warning, and any eRideID shop that scans it or types the serial number is warned. Owner details are never shown.</p>' +
+        '<form data-form="recovered" data-id="' + b.id + '"><label>Recovered? Add a note (optional)</label><input name="note" maxlength="1000" placeholder="e.g. Found by police on 5th St"><button class="btn lime" type="submit">Mark recovered</button></form>' + tipsHtml + "</div>";
+    }
+    return '<div class="card theft"><details><summary><b>Theft protection</b> <span class="small muted">· report this bike stolen</span></summary>' +
+      '<p class="small">If the owner says it was stolen: anyone who scans the sticker sees <b>REPORTED STOLEN</b>, and every eRideID shop is warned if it scans the sticker or types this serial number' + (b.serial_number ? "" : " (add the serial number above so the serial check works)") + ".</p>" +
+      '<form data-form="reportstolen" data-id="' + b.id + '"><div class="grid2"><div><label>Police report number</label><input name="police" maxlength="80" placeholder="Optional, but ask the owner for it"></div>' +
+      '<div><label>Note (where/when, distinguishing marks)</label><input name="note" maxlength="1000"></div></div><button class="btn danger" type="submit">Report stolen</button></form></details>' + tipsHtml + "</div>";
   }
   // Shortcuts into the Tech library for this vehicle (and ticket, so findings can be added to it).
   function techLinks(b, ticketId) {
@@ -13819,13 +13881,17 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       '<a class="btn ghost small" href="#/library' + q() + '">Tech library</a></div>';
   }
 
-  function vLabel(id) {
+  function vLabel(id, q) {
     var b = bikeById(id); if (!b) return notFound();
-    var svg = "";
-    if (window.qrcode) { var qr = window.qrcode(0, "M"); qr.addData(b.passport_code); qr.make(); svg = qr.createSvgTag({ cellSize: 5, margin: 2, scalable: true }); }
-    return '<div class="row no-print" style="margin-bottom:12px"><h1>QR label</h1><span><button class="btn lime" data-action="print">Print label</button><a class="btn ghost" href="#/bike/' + id + '">Back to bike</a></span></div>' +
-      '<p class="no-print muted small">Print on a sticker label and put it somewhere it won\'t wear off (under the top tube or on the frame near the serial). It contains only the passport code.</p>' +
-      '<div class="label"><div style="width:1.6in;margin:0 auto">' + (svg || '<p class="banner err">QR library did not load.</p>') + '</div><div class="code">' + esc(b.passport_code) + '</div><div class="small">' + esc(S.shop.name) + "</div></div>";
+    var mini = q && q.size === "mini", url = PASSPORT_URL + encodeURIComponent(b.passport_code), svg = "";
+    if (window.qrcode) { var qr = window.qrcode(0, "M"); qr.addData(url); qr.make(); svg = qr.createSvgTag({ cellSize: 5, margin: mini ? 1 : 2, scalable: true }); }
+    var tabs = '<div class="row no-print" style="justify-content:flex-start;margin-bottom:8px"><a class="btn' + (mini ? " ghost" : "") + ' small" href="#/label/' + id + '">Main sticker</a>' +
+      '<a class="btn' + (mini ? "" : " ghost") + ' small" href="#/label/' + id + '?size=mini">Hidden mini sticker</a></div>';
+    var help = mini ? '<p class="no-print muted small">A small QR-only sticker with the same passport code. Hide it where a thief won\'t look: under the seat, inside the battery tray, under the motor cover or inside the frame tube near the bottom bracket. If the main sticker is peeled off, this one still proves whose bike it is. Print it at 0.75–1 inch.</p>'
+      : '<p class="no-print muted small">Put it where it\'s seen (top tube or seat tube). Anyone can scan it with a phone camera: they see the bike is registered, or a red STOLEN warning if it\'s been reported, and can message your shop. Owner details are never shown. Use tamper-evident (void) label stock if you can.</p>';
+    var label = mini ? '<div class="label mini"><div class="qr">' + (svg || "") + '</div><div class="code">' + esc(b.passport_code) + "</div></div>"
+      : '<div class="label"><div class="brand">eRideID · REGISTERED</div><div style="width:1.6in;margin:0 auto">' + (svg || '<p class="banner err">QR library did not load.</p>') + '</div><div class="code">' + esc(b.passport_code) + '</div><div class="small">Stolen bikes are reported · scan to check</div><div class="small">' + esc(S.shop.name) + "</div></div>";
+    return '<div class="row no-print" style="margin-bottom:12px"><h1>QR label</h1><span><button class="btn lime" data-action="print">Print label</button><a class="btn ghost" href="#/bike/' + id + '">Back to bike</a></span></div>' + tabs + help + label;
   }
 
   /* ----- inventory ----- */
@@ -14062,7 +14128,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         case "customer": body = vCustomer(r.id); break;
         case "bikes": body = vBikes(r.q); break;
         case "bike": body = vBike(r.id); break;
-        case "label": body = vLabel(r.id); break;
+        case "label": body = vLabel(r.id, r.q || {}); break;
         case "inventory": body = vInventory(r.q); break;
         case "item":
           setMain(r.name, '<div class="loading">Loading…</div>');
@@ -14101,7 +14167,15 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     if (!String(v || "").trim()) return;
     S.scan = L.resolveScan(v, S);
     if (S.scan.kind === "ticket") { location.hash = "#/ticket/" + S.scan.ticket.id; }
-    render().then(function () { if (refocus) { var s = document.getElementById("scan"); if (s) s.focus(); } });
+    var p = L.parseScan(v), done = function () { return render().then(function () { if (refocus) { var s = document.getElementById("scan"); if (s) s.focus(); } }); };
+    // Not one of ours: ask the network whether it's reported stolen anywhere.
+    if (S.scan.kind === "none" && (p.type === "passport" || (p.type === "text" && p.text.replace(/[^A-Za-z0-9]/g, "").length >= 5))) {
+      var mine = S.scan;
+      return rpc("network_stolen_check", p.type === "passport" ? { p_code: p.code, p_serial: null } : { p_code: null, p_serial: p.text })
+        .then(function (rows) { if (S.scan === mine && rows && rows[0] && !rows[0].own_shop) S.scan = { kind: "network", hit: rows[0] }; })
+        .catch(function () {}).then(done);
+    }
+    done();
   }
   function doScan(el) { var v = el.value; el.value = ""; handleScanText(v, true); }
 
@@ -14288,6 +14362,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       case "demo": return act(async function () { var s = await rpc("create_demo_shop"); await loadMemberships(); await useShop(s); location.hash = "#/dashboard"; await render(); }, "Demo shop opened.");
       case "retry": S.loaded = false; return render();
       case "clearscan": S.scan = null; return render();
+      case "tipsread": return act(async function () { await rpc("mark_tips_read", { p_shop: S.shop.id }); await reload(); await render(); });
       case "refreshnow": return act(async function () { await reload(true); await render(); }, "Up to date.");
       case "camera": return openCamera();
       case "closecam": return closeCamera();
@@ -14413,6 +14488,14 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         await reload(true); await render();
       }, "Saved.");
       case "queuefilter": case "custfilter": case "bikefilter": case "invfilter": return applyFilter(f);
+      case "reportstolen": return act(async function () {
+        if (!confirm("Report this bike stolen? Anyone who scans its sticker will see a STOLEN warning.")) return;
+        await rpc("report_stolen", { p_bike: id, p_police: val(f, "police") || null, p_note: val(f, "note") || null });
+        await reload(); await render();
+      }, "Reported stolen. The sticker now shows a STOLEN warning.");
+      case "recovered": return act(async function () {
+        await rpc("mark_recovered", { p_bike: id, p_note: val(f, "note") || null }); await reload(); await render();
+      }, "Marked recovered.");
       case "newticket": return act(async function () {
         var bike = bikeById(val(f, "bike_id")); if (!bike) throw new Error("Choose a bike.");
         var rows = await run(sb.from("repair_tickets").insert({ shop_id: S.shop.id, customer_id: bike.customer_id, bike_id: bike.id, complaint: val(f, "complaint"),
@@ -14484,6 +14567,21 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
           model_year: val(f, "model_year") || null, bike_type: val(f, "bike_type") || null, serial_number: val(f, "serial_number") || null,
           odometer: odo === "" ? null : num(odo, "Odometer"), odometer_unit: val(f, "odometer_unit"),
           vehicle_type: val(f, "vehicle_type") || "ebike", drive_system: val(f, "drive_system") || null };
+        var color = val(f, "color"); if (color || (k === "editbike" && bikeById(id) && bikeById(id).color)) row.color = color || null;
+        // Network check: is this serial reported stolen by any eRideID shop?
+        if (row.serial_number && !(k === "editbike" && bikeById(id) && bikeById(id).serial_number === row.serial_number)) {
+          var hit = null; try { hit = (await rpc("network_stolen_check", { p_code: null, p_serial: row.serial_number }))[0]; } catch (e) {}
+          if (hit && !hit.own_shop && !(f.elements.stolenok && f.elements.stolenok.checked)) {
+            var w = f.querySelector(".stolenwarn"); if (w) w.remove();
+            w = document.createElement("div"); w.className = "banner err stolenwarn"; w.setAttribute("role", "alert");
+            w.innerHTML = "<b>⚠ This serial number matches a bike reported stolen</b> on " + esc(when(hit.reported_at)) + " by " + esc(hit.reporting_shop) +
+              (hit.reporting_shop_phone ? " (" + esc(hit.reporting_shop_phone) + ")" : "") + ": " + esc(hit.vehicle) + (hit.color ? ", " + esc(hit.color) : "") +
+              (hit.police_report ? ". Police report " + esc(hit.police_report) : "") + ". Don\'t hand the bike back or buy it. Call that shop or the police first." +
+              '<label class="inline"><input type="checkbox" name="stolenok"> I\'ve checked this and want to save the bike anyway</label>';
+            f.querySelector("button[type=submit]").before(w);
+            throw new Error("Serial number matches a stolen bike. See the red warning.");
+          }
+        }
         if (k === "editbike") {
           row.notes = val(f, "notes") || null;
           var pc = val(f, "passport_code").toUpperCase(); if (pc) row.passport_code = pc;

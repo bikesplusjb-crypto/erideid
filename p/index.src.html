@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>eRideID bike passport</title>
+<link rel="icon" href="/app/icon-192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#F6F6F4;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;color:#1A1A1A;line-height:1.45}
+header{background:#0B1B2B;color:#fff;padding:14px 20px;display:flex;align-items:center;gap:10px}
+header .dot{width:32px;height:32px;border-radius:50%;background:#2CC9B9;color:#0B1B2B;font-weight:800;display:flex;align-items:center;justify-content:center}
+header b{font-size:17px}header small{display:block;color:#b7c4d1;font-size:12px;letter-spacing:1px}
+main{max-width:620px;margin:0 auto;padding:16px}
+.card{background:#fff;border:1px solid #E3E3E1;border-radius:12px;padding:16px;margin-bottom:14px}
+h1{font-size:24px;margin:0 0 6px}h2{font-size:18px;margin:0 0 8px}
+.stolen{background:#B91C1C;color:#fff;border:0}.stolen h1{font-size:30px;letter-spacing:.5px}.stolen p{margin:6px 0}
+.ok{border-left:6px solid #2CC9B9}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;font-size:15px}.kv div:nth-child(odd){color:#5F6670}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+input,textarea,select{width:100%;font:inherit;font-size:16px;padding:12px;border:1px solid #9AA1A8;border-radius:10px;background:#fff}
+textarea{min-height:90px}
+button{font:inherit;font-size:16px;font-weight:700;border-radius:10px;padding:14px 18px;border:0;cursor:pointer;min-height:48px}
+.primary{background:#2CC9B9;color:#0B1B2B;width:100%;margin-top:14px}.ghost{background:#fff;border:1px solid #9AA1A8;color:#1A1A1A}
+button:disabled{opacity:.6}
+.muted{color:#5F6670}.small{font-size:13px}.code{font-family:ui-monospace,Menlo,monospace;font-weight:700;letter-spacing:1px}
+.loc{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+a{color:#0E7C70}
+</style>
+</head>
+<body>
+<header><span class="dot" aria-hidden="true">e</span><span><b>eRideID</b><small>BIKE PASSPORT</small></span></header>
+<main id="main"><div class="card">Checking this sticker…</div></main>
+<script>
+/* Public sticker page. Shows whether this bike is registered or reported stolen,
+   and lets anyone send the shop an anonymous message. Never shows owner details. */
+(function () {
+<!--CONFIG-->
+  var main = document.getElementById("main");
+  var params = new URLSearchParams(location.search);
+  var code = (params.get("c") || "").trim().toUpperCase();
+  function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function rpc(name, args) {
+    return fetch(CFG.url + "/rest/v1/rpc/" + name, { method: "POST", headers: { "apikey": CFG.key, "Authorization": "Bearer " + CFG.key, "Content-Type": "application/json" }, body: JSON.stringify(args) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error((j && j.message) || "Something went wrong."); return j; }); });
+  }
+  function tel(p) { return p ? '<a href="tel:' + esc(String(p).replace(/[^0-9+]/g, "")) + '">' + esc(p) + "</a>" : ""; }
+  function day(s) { try { return new Date(s).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }); } catch (e) { return ""; } }
+  var KIND = { ebike: "E-bike", escooter: "E-scooter", other: "Vehicle" };
+
+  function details(b) {
+    return '<div class="kv"><div>Vehicle</div><div><b>' + esc(b.vehicle) + "</b>" + (b.year ? " (" + esc(b.year) + ")" : "") + "</div>" +
+      (b.color ? "<div>Colour</div><div>" + esc(b.color) + "</div>" : "") +
+      "<div>Type</div><div>" + esc(KIND[b.vehicle_type] || "E-bike") + "</div>" +
+      '<div>Passport</div><div class="code">' + esc(b.code) + "</div>" +
+      "<div>Registered by</div><div>" + esc(b.shop) + (b.shop_phone ? " · " + tel(b.shop_phone) : "") + "</div></div>";
+  }
+  function tipForm(b) {
+    var stolen = b.status === "stolen";
+    return '<div class="card" id="tipcard"><h2>' + (stolen ? "Seen this bike? Tell the shop" : "Found this bike?") + "</h2>" +
+      '<p class="small muted">Your message goes to ' + esc(b.shop) + ", who can reach the owner. The owner's details stay private, and so do yours unless you add them.</p>" +
+      '<form id="tip"><label for="k">What happened?</label><select id="k">' +
+      (stolen ? '<option value="seen">I saw this bike somewhere</option><option value="found">I have this bike / found it</option>' :
+                '<option value="found">I found this bike</option><option value="seen">I saw it somewhere odd</option>') +
+      '<option value="other">Something else</option></select>' +
+      '<label for="m">Message</label><textarea id="m" maxlength="1000" required placeholder="' + (stolen ? "Where and when you saw it" : "Where it is, and how to get it back") + '"></textarea>' +
+      '<div class="loc"><button type="button" class="ghost" id="locbtn">📍 Add my current location</button><span id="locmsg" class="small muted">Optional</span></div>' +
+      '<label for="ct">Your phone or email (optional)</label><input id="ct" maxlength="120" autocomplete="tel" placeholder="Only if you\'re happy to be contacted">' +
+      '<button class="primary" type="submit">Send to the shop</button><p id="tipmsg" class="small" role="status"></p></form></div>';
+  }
+  function wireTip(b) {
+    var lat = null, lng = null;
+    document.getElementById("locbtn").addEventListener("click", function () {
+      var m = document.getElementById("locmsg");
+      if (!navigator.geolocation) { m.textContent = "Location isn't available on this device."; return; }
+      m.textContent = "Getting location…";
+      navigator.geolocation.getCurrentPosition(function (p) {
+        lat = Math.round(p.coords.latitude * 1e6) / 1e6; lng = Math.round(p.coords.longitude * 1e6) / 1e6; m.textContent = "Location added ✓";
+      }, function () { m.textContent = "Location not shared."; }, { enableHighAccuracy: true, timeout: 10000 });
+    });
+    document.getElementById("tip").addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var msg = document.getElementById("m").value.trim(), out = document.getElementById("tipmsg"), btn = ev.target.querySelector("button[type=submit]");
+      if (msg.length < 2) { out.textContent = "Please write a short message."; return; }
+      btn.disabled = true; out.textContent = "Sending…";
+      rpc("public_bike_tip", { p_code: code, p_kind: document.getElementById("k").value, p_message: msg, p_contact: document.getElementById("ct").value.trim() || null, p_lat: lat, p_lng: lng })
+        .then(function (r) {
+          document.getElementById("tipcard").innerHTML = '<h2>Thank you ✓</h2><p>Your message was sent to ' + esc(r.shop) + "." + (r.shop_phone ? " You can also call them at " + tel(r.shop_phone) + "." : "") + "</p>" +
+            (r.stolen ? '<p class="small"><b>Please don\'t try to take the bike back yourself.</b> If you know where it is right now, call the police non-emergency line and mention this passport code.</p>' : "");
+        }).catch(function (e) { out.textContent = e.message; btn.disabled = false; });
+    });
+  }
+  function render(b) {
+    if (b.status === "unknown") {
+      main.innerHTML = '<div class="card"><h1>Sticker not found</h1><p>This passport code isn\'t registered with eRideID' + (code ? " (" + esc(code) + ")" : "") + ".</p><p class=\"small muted\">Check the code printed under the QR code. If you're buying a used bike and its sticker isn't found or looks tampered with, ask the seller for proof of ownership.</p></div>";
+      return;
+    }
+    document.title = (b.status === "stolen" ? "REPORTED STOLEN · " : "") + b.vehicle + " · eRideID";
+    if (b.status === "stolen") {
+      main.innerHTML = '<div class="card stolen" role="alert"><h1>⚠ REPORTED STOLEN</h1><p>This ' + esc((KIND[b.vehicle_type] || "bike").toLowerCase()) + " was reported stolen" + (b.reported_at ? " on <b>" + esc(day(b.reported_at)) + "</b>" : "") + (b.police_report_filed ? " and a police report was filed" : "") + ".</p>" +
+        "<p><b>Don't buy it.</b> If someone is selling it, walk away and tell the police.</p><p><b>Stay safe:</b> don't confront anyone or try to take it.</p></div>" +
+        '<div class="card">' + details(b) + "</div>" + tipForm(b);
+    } else {
+      main.innerHTML = '<div class="card ok"><h1>Registered bike ✓</h1><p>This bike has an eRideID passport. Its service history is kept by ' + esc(b.shop) + ".</p>" + details(b) +
+        '<p class="small muted">Buying it used? It is not reported stolen right now. Ask the seller to transfer the passport through the shop.</p></div>' + tipForm(b);
+    }
+    wireTip(b);
+  }
+  if (!/^EBP-[0-9A-F]{10}$/.test(code)) render({ status: "unknown" });
+  else rpc("public_bike", { p_code: code }).then(render).catch(function () { main.innerHTML = '<div class="card"><h1>Couldn\'t check the sticker</h1><p>Check your internet connection and reload.</p></div>'; });
+})();
+</script>
+</body>
+</html>

@@ -2,5 +2,6 @@ User-agent: *
 Allow: /
 Disallow: /app/
 Disallow: /approve/
+Disallow: /p/
 
 Sitemap: https://erideid.com/sitemap.xml

@@ -80,3 +80,10 @@ Supabase starter: sign-in, shop creation, customers, bikes, tickets, first RLS p
 - Settings → Customer messages: shop phone (added to texts), reply-to email, whether texting/email are switched on.
 - sql/012 (+ checks in sql/013), Edge Function `notify` (Twilio/Resend), limits: 300 messages/shop/day, 10/ticket/day.
 - Open tickets refresh themselves every 30 s (approvals arrive without reopening).
+
+## Stolen-bike protection
+- Sticker QR now opens erideid.com/p/?c=CODE: anyone's phone shows "Registered bike" or a red REPORTED STOLEN warning, and can message the shop (optional location/contact). Owner details and serial never shown.
+- Bike page: Report stolen (police report #, note) / Mark recovered; STOLEN badges; messages from sticker scans with map links; dashboard alert card.
+- Network check: any shop scanning a sticker or typing a serial that another shop reported stolen gets a red alert; adding a bike with a stolen serial is stopped until staff tick "I've checked".
+- Hidden mini sticker (QR + code only) on the label page; Colour field on bikes.
+- sql/014_stolen_bikes.sql + 015 tests (28). Theft reporting is free on every plan.

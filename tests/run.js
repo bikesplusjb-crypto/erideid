@@ -56,6 +56,9 @@ console.log("Shop app");
   check(require("../tools/build-app.js").build() === fs.readFileSync(path.join(ROOT, "app/index.html"), "utf8"), "app/index.html is up to date (run: node tools/build-app.js)");
   check(!/<script[^>]+src=/.test(fs.readFileSync(path.join(ROOT, "app/index.html"), "utf8")), "app page has every script built in (no separate downloads)");
   check(require("../tools/build-app.js").buildApprove() === fs.readFileSync(path.join(ROOT, "approve/index.html"), "utf8"), "approve/index.html is up to date (run: node tools/build-app.js)");
+  check(require("../tools/build-app.js").buildPassport() === fs.readFileSync(path.join(ROOT, "p/index.html"), "utf8"), "p/index.html is up to date (run: node tools/build-app.js)");
+  { const pp = fs.readFileSync(path.join(ROOT, "p/index.html"), "utf8");
+    check(/noindex/.test(pp) && /no-referrer/.test(pp) && !/<script[^>]+src=/.test(pp) && !/sb_secret_|service_role/.test(pp), "sticker page: hidden from search, no secret keys"); }
   { const ap = fs.readFileSync(path.join(ROOT, "approve/index.html"), "utf8");
     check(/noindex/.test(ap) && /no-referrer/.test(ap) && !/<script[^>]+src=/.test(ap) && !/sb_secret_|service_role/.test(ap), "approve page: hidden from search, link not leaked to other sites, no secret keys"); }
   // no secrets in the browser files
