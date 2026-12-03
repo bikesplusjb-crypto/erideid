@@ -108,7 +108,7 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .printonly{display:none}
 .label{width:2.4in;border:1px dashed #999;padding:10px;text-align:center;margin:10px 0}
 .label .code{font-family:ui-monospace,Menlo,monospace;font-weight:700;font-size:15px;letter-spacing:.04em}
-.label .brand{font-weight:800;font-size:12px;letter-spacing:.08em;margin-bottom:4px}
+.label .lbrand{font-weight:800;font-size:12px;letter-spacing:.08em;margin-bottom:4px;color:#0B1B2B}
 .label.mini{width:1in;padding:4px}.label.mini .qr{width:.8in;margin:0 auto}.label.mini .code{font-size:7px;letter-spacing:0}
 .pill.stolen{background:#B91C1C;color:#fff;font-weight:700}
 .card.theft.on{border:2px solid #B91C1C;background:#FFF5F5}.card.theft summary{cursor:pointer;min-height:32px}
@@ -13240,7 +13240,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
      Crashes and unexpected save failures are sent to client_errors so the software
      owner sees them on the Admin page. Never sends form contents or customer data:
      only the error message, the page (#/route, no query) and the browser. */
-  var APP_VERSION = "23c41da7", reported = 0, lastReport = "";
+  var APP_VERSION = "ef15d40e", reported = 0, lastReport = "";
   function reportError(kind, err) {
     try {
       if (!sb || !S.user || reported >= 10) return;
@@ -13890,7 +13890,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var help = mini ? '<p class="no-print muted small">A small QR-only sticker with the same passport code. Hide it where a thief won\'t look: under the seat, inside the battery tray, under the motor cover or inside the frame tube near the bottom bracket. If the main sticker is peeled off, this one still proves whose bike it is. Print it at 0.75–1 inch.</p>'
       : '<p class="no-print muted small">Put it where it\'s seen (top tube or seat tube). Anyone can scan it with a phone camera: they see the bike is registered, or a red STOLEN warning if it\'s been reported, and can message your shop. Owner details are never shown. Use tamper-evident (void) label stock if you can.</p>';
     var label = mini ? '<div class="label mini"><div class="qr">' + (svg || "") + '</div><div class="code">' + esc(b.passport_code) + "</div></div>"
-      : '<div class="label"><div class="brand">eRideID · REGISTERED</div><div style="width:1.6in;margin:0 auto">' + (svg || '<p class="banner err">QR library did not load.</p>') + '</div><div class="code">' + esc(b.passport_code) + '</div><div class="small">Stolen bikes are reported · scan to check</div><div class="small">' + esc(S.shop.name) + "</div></div>";
+      : '<div class="label"><div class="lbrand">eRideID · REGISTERED</div><div style="width:1.6in;margin:0 auto">' + (svg || '<p class="banner err">QR library did not load.</p>') + '</div><div class="code">' + esc(b.passport_code) + '</div><div class="small">Stolen bikes are reported · scan to check</div><div class="small">' + esc(S.shop.name) + "</div></div>";
     return '<div class="row no-print" style="margin-bottom:12px"><h1>QR label</h1><span><button class="btn lime" data-action="print">Print label</button><a class="btn ghost" href="#/bike/' + id + '">Back to bike</a></span></div>' + tabs + help + label;
   }
 
