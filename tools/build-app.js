@@ -39,11 +39,13 @@ function buildPublic(dir) {
 }
 function buildApprove() { return buildPublic("approve"); }
 function buildPassport() { return buildPublic("p"); }
+function buildCheck() { return buildPublic("check"); }
 
-module.exports = { build, version, buildApprove, buildPassport };
+module.exports = { build, version, buildApprove, buildPassport, buildCheck };
 if (require.main === module) {
   fs.writeFileSync(path.join(APP, "index.html"), build());
   fs.writeFileSync(path.join(__dirname, "..", "approve", "index.html"), buildApprove());
   fs.writeFileSync(path.join(__dirname, "..", "p", "index.html"), buildPassport());
+  fs.writeFileSync(path.join(__dirname, "..", "check", "index.html"), buildCheck());
   console.log("app/index.html built (" + Math.round(fs.statSync(path.join(APP, "index.html")).size / 1024) + " KB)");
 }

@@ -57,6 +57,9 @@ console.log("Shop app");
   check(!/<script[^>]+src=/.test(fs.readFileSync(path.join(ROOT, "app/index.html"), "utf8")), "app page has every script built in (no separate downloads)");
   check(require("../tools/build-app.js").buildApprove() === fs.readFileSync(path.join(ROOT, "approve/index.html"), "utf8"), "approve/index.html is up to date (run: node tools/build-app.js)");
   check(require("../tools/build-app.js").buildPassport() === fs.readFileSync(path.join(ROOT, "p/index.html"), "utf8"), "p/index.html is up to date (run: node tools/build-app.js)");
+  check(require("../tools/build-app.js").buildCheck() === fs.readFileSync(path.join(ROOT, "check/index.html"), "utf8"), "check/index.html is up to date (run: node tools/build-app.js)");
+  { const cp = fs.readFileSync(path.join(ROOT, "check/index.html"), "utf8");
+    check(!/noindex/.test(cp) && !/<script[^>]+src=/.test(cp) && !/sb_secret_|service_role/.test(cp), "check page: findable by search engines, no secret keys"); }
   { const pp = fs.readFileSync(path.join(ROOT, "p/index.html"), "utf8");
     check(/noindex/.test(pp) && /no-referrer/.test(pp) && !/<script[^>]+src=/.test(pp) && !/sb_secret_|service_role/.test(pp), "sticker page: hidden from search, no secret keys"); }
   { const ap = fs.readFileSync(path.join(ROOT, "approve/index.html"), "utf8");

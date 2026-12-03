@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<!-- Built by tools/build-app.js from check/index.src.html -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Is this e-bike stolen? Free stolen e-bike check · eRideID</title>
+<meta name="description" content="Buying a used e-bike or e-scooter? Check the eRideID sticker code or the frame serial number for free to see if it has been reported stolen. No account needed.">
+<link rel="canonical" href="https://erideid.com/check/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Is this e-bike stolen? Free check · eRideID">
+<meta property="og:description" content="Check an e-bike's sticker code or serial number before you buy it used.">
+<meta property="og:url" content="https://erideid.com/check/">
+<meta property="og:image" content="https://erideid.com/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+*{box-sizing:border-box}
+:root{--ink:#0B1B2B;--ink2:#2B3A4A;--muted:#5B6776;--line:#E2E7EC;--teal:#2CC9B9;--teal-dk:#0E8A7E;--red:#B91C1C}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;color:var(--ink);background:#F6F8FA;line-height:1.55;font-size:17px}
+header{background:#fff;border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;padding:12px 18px}
+header a.logo{display:flex;align-items:center;gap:8px;font-weight:800;font-size:20px;color:var(--ink);text-decoration:none}
+header a.logo img{width:30px;height:30px}
+header .shops{font-size:15px;color:var(--teal-dk);font-weight:600;text-decoration:none}
+.wrap{max-width:680px;margin:0 auto}
+main{padding:28px 18px 50px}
+h1{font-size:clamp(30px,6vw,40px);line-height:1.1;margin:0 0 10px;letter-spacing:-.02em}
+.lead{color:var(--ink2);margin:0 0 22px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px}
+label{display:block;font-weight:700;margin-bottom:6px}
+.row{display:flex;gap:10px}
+input{flex:1;min-width:0;font:inherit;font-size:17px;padding:13px 14px;border:1px solid #9AA1A8;border-radius:10px;text-transform:uppercase}input::placeholder{text-transform:none}
+button{font:inherit;font-weight:700;font-size:16px;border:0;border-radius:10px;padding:0 20px;min-height:50px;background:var(--teal);color:var(--ink);cursor:pointer}
+button:disabled{opacity:.6}
+.hint{font-size:14px;color:var(--muted);margin:8px 0 0}
+.res{border-radius:14px;padding:18px 20px;margin-bottom:16px}
+.res h2{margin:0 0 6px;font-size:22px}
+.res.stolen{background:var(--red);color:#fff}.res.stolen a{color:#fff}
+.res.clear{background:#E6F7F4;border:1px solid #9FE3D9}
+.res.warn{background:#FFF4DE;border:1px solid #F1C47A}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:3px 12px;margin-top:10px;font-size:15px}
+.kv div:nth-child(odd){opacity:.8}
+.tips h2{font-size:20px;margin:0 0 8px}.tips ol{margin:0;padding-left:20px}.tips li{margin-bottom:8px}
+.cta{background:var(--ink);color:#fff;border-radius:14px;padding:20px}
+.cta h2{margin:0 0 6px;font-size:20px}.cta p{margin:0 0 12px;color:#C9D4DE}
+.cta a{display:inline-block;background:var(--teal);color:var(--ink);font-weight:700;text-decoration:none;padding:11px 16px;border-radius:10px}
+footer{text-align:center;font-size:14px;color:var(--muted);padding:0 18px 30px}footer a{color:var(--muted)}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a class="logo" href="/"><img src="/favicon.svg" alt="">eRideID</a><a class="shops" href="/">For bike shops →</a></div></header>
+<main class="wrap">
+  <h1>Is this e-bike stolen?</h1>
+  <p class="lead">Buying a used e-bike or e-scooter? Check it for free before you hand over any money. No account needed.</p>
+
+  <form class="card" id="f" novalidate>
+    <label for="q">eRideID sticker code or frame serial number</label>
+    <div class="row"><input id="q" name="q" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="60" placeholder="EBP-4F2A9C17D0 or serial"><button type="submit">Check</button></div>
+    <p class="hint">The sticker code starts with <b>EBP-</b> and is printed under the QR code (or just scan the QR with your camera). The serial number is usually stamped under the bottom bracket, where the pedals attach.</p>
+  </form>
+
+  <div id="out" role="status" aria-live="polite"></div>
+
+  <div class="card tips">
+    <h2>Before you buy a used e-bike</h2>
+    <ol>
+      <li><b>Check the serial number</b> here, and make sure it hasn't been scratched off or covered.</li>
+      <li><b>Ask for the receipt</b> or proof of purchase, and the battery's charger and keys. A seller without keys or charger is a warning sign.</li>
+      <li><b>Meet somewhere public</b>, in daylight. Many police stations have a safe exchange spot.</li>
+      <li><b>Too cheap is a red flag.</b> A nearly-new $3,000 e-bike for $600 is usually too good to be true.</li>
+      <li><b>If it's reported stolen,</b> don't buy it and don't confront the seller. Walk away and tell the police.</li>
+    </ol>
+  </div>
+
+  <div class="cta">
+    <h2>Run a bike shop?</h2>
+    <p>Every bike your shop services gets an eRideID sticker. If it's ever stolen, the sticker says so, and every eRideID shop is warned.</p>
+    <a href="/">See eRideID for shops</a>
+  </div>
+</main>
+<footer><a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a> · This check only knows about bikes reported stolen through eRideID shops. "Not reported" doesn't prove a bike isn't stolen.</footer>
+<script>
+(function () {
+  var CFG = {"url":"https://yiodudlwihtaogvfrlvh.supabase.co","key":"sb_publishable_epVX9fJfWW4vfmsOwgpsiw_ghVD9UHo"};
+  var out = document.getElementById("out"), q = document.getElementById("q"), f = document.getElementById("f");
+  function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function day(s) { try { return new Date(s).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }); } catch (e) { return ""; } }
+  function tel(p) { return p ? '<a href="tel:' + esc(String(p).replace(/[^0-9+]/g, "")) + '">' + esc(p) + "</a>" : ""; }
+  function rpc(name, args) {
+    return fetch(CFG.url + "/rest/v1/rpc/" + name, { method: "POST", headers: { "apikey": CFG.key, "Authorization": "Bearer " + CFG.key, "Content-Type": "application/json" }, body: JSON.stringify(args) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error("check failed"); return j; }); });
+  }
+  function stolenCard(m) {
+    return '<div class="res stolen" role="alert"><h2>⚠ Reported stolen</h2><p>This ' + (m.vehicle_type === "escooter" ? "e-scooter" : "bike") + " was reported stolen" + (m.reported_at ? " on <b>" + esc(day(m.reported_at)) + "</b>" : "") + (m.police_report_filed ? " and a police report was filed" : "") +
+      ". <b>Don't buy it,</b> and don't confront the seller. Walk away and tell the police.</p><div class=\"kv\"><div>Vehicle</div><div><b>" + esc(m.vehicle) + "</b>" + (m.year ? " (" + esc(m.year) + ")" : "") + "</div>" +
+      (m.color ? "<div>Colour</div><div>" + esc(m.color) + "</div>" : "") + "<div>Reported by</div><div>" + esc(m.shop) + (m.shop_phone ? " · " + tel(m.shop_phone) : "") + "</div></div></div>";
+  }
+  function check(raw) {
+    var v = (raw || "").trim().toUpperCase(), m = v.match(/EBP-[0-9A-F]{10}/);
+    if (m) { location.href = "/p/?c=" + m[0]; return; }
+    var clean = v.replace(/[^A-Z0-9]/g, "");
+    if (clean.length < 5) { out.innerHTML = '<div class="res warn"><h2>Check the number</h2><p>Type the full serial number (at least 5 letters or numbers) or the EBP- sticker code.</p></div>'; return; }
+    var btn = f.querySelector("button"); btn.disabled = true; out.innerHTML = '<div class="card">Checking…</div>';
+    rpc("public_stolen_serial", { p_serial: v }).then(function (r) {
+      if (r.status === "stolen") out.innerHTML = r.matches.map(stolenCard).join("");
+      else if (r.status === "clear") out.innerHTML = '<div class="res clear"><h2>Not reported stolen with eRideID</h2><p>Serial <b>' + esc(v) + "</b> hasn't been reported stolen through an eRideID shop. That's a good sign, but it isn't proof: also ask for a receipt, and follow the tips below.</p></div>";
+      else if (r.status === "busy") out.innerHTML = '<div class="res warn"><h2>Lots of checks right now</h2><p>Please try again in a minute.</p></div>';
+      else out.innerHTML = '<div class="res warn"><h2>Check the number</h2><p>That doesn\'t look like a serial number. Type it exactly as stamped on the frame.</p></div>';
+    }).catch(function () { out.innerHTML = '<div class="res warn"><h2>Couldn\'t check right now</h2><p>Check your internet connection and try again.</p></div>'; })
+      .then(function () { btn.disabled = false; });
+  }
+  f.addEventListener("submit", function (e) { e.preventDefault(); check(q.value); });
+  var pre = new URLSearchParams(location.search).get("q");
+  if (pre) { q.value = pre; check(pre); }
+})();
+</script>
+</body>
+</html>
