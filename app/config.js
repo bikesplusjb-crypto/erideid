@@ -12,5 +12,5 @@ window.EBIKEBUY_CONFIG = {
   PAYMENT_LINK_MONTHLY: "https://buy.stripe.com/8x24gBeH0dflbnl6SdgQE01",
   PAYMENT_LINK_YEARLY: "https://buy.stripe.com/8x24gBcyS8Z5ezx7WhgQE00",
   // Stripe customer portal login link (Stripe → Settings → Billing → Customer portal)
-  BILLING_PORTAL_URL: "YOUR-STRIPE-CUSTOMER-PORTAL-LINK"
+  BILLING_PORTAL_URL: "https://billing.stripe.com/p/login/8x24gBcyS8Z5ezx7WhgQE00"
 };
