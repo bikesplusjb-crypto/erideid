@@ -863,7 +863,7 @@
     var link = function (k, p) { return "#/label/" + id + "?size=" + k + "&printer=" + p; };
     var tab = function (k, txt) { return '<a class="btn' + (kind === k ? "" : " ghost") + ' small" href="' + link(k, printer) + '">' + txt + "</a>"; };
     var ptab = function (p, txt) { return '<a class="btn' + (printer === p ? "" : " ghost") + ' small" href="' + link(kind, p) + '">' + txt + "</a>"; };
-    var tabs = '<div class="row no-print" style="justify-content:flex-start;margin-bottom:6px">' + tab("main", "Main sticker") + tab("mini", "Hidden mini sticker") + tab("helmet", "Helmet sticker") + "</div>" +
+    var tabs = '<div class="row no-print" style="justify-content:flex-start;margin-bottom:6px">' + tab("main", "Main sticker") + tab("mini", "Hidden mini sticker") + tab("helmet", "Helmet sticker") + (function () { var pl = activePlan(id); return pl ? '<a class="btn ghost small" href="#/card/' + pl.id + '">Wallet card</a><a class="btn ghost small" href="#/certificate/' + pl.id + '">Certificate</a>' : '<span class="small muted">Wallet card + certificate: sell a Theft Protection plan on the <a href="#/bike/' + id + '">bike page</a> first.</span>'; })() + "</div>" +
       '<div class="row no-print" style="justify-content:flex-start;margin-bottom:8px"><span class="small muted">Printer:</span>' + ptab("zebra", "Label printer (2″ × 1.25″)") + ptab("sheet", "Regular printer") + "</div>";
     var help = {
       main: "Put it where it's seen (top tube or seat tube). Anyone can scan it with a phone camera: they see the bike is registered, or a red STOLEN warning if it's been reported, and can message your shop. Owner details are never shown.",
