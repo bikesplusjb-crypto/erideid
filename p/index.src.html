@@ -109,6 +109,43 @@ a{color:#0E7C70}
       (c.note ? '<p class="crashnote"><b>Rider note:</b> ' + esc(c.note) + "</p>" : "") +
       '<p class="small" style="margin:10px 0 0;text-align:center">Your bike? <a href="/lock/?c=' + encodeURIComponent(code || "EBP-SAMPLE0001") + '">Save a Crash ID lock-screen picture</a></p></div>';
   }
+  // Shareable STOLEN picture (1080×1350, the size Facebook/Instagram posts like).
+  function stolenImage(b, done) {
+    var go = function () {
+      var W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H; var g = cv.getContext("2d"), F = "-apple-system, Helvetica, Arial, sans-serif";
+      var fit = function (t, max, size, wt) { g.font = wt + " " + size + "px " + F; while (g.measureText(t).width > max && size > 30) { size -= 4; g.font = wt + " " + size + "px " + F; } return size; };
+      g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
+      g.fillStyle = "#B91C1C"; g.fillRect(0, 0, W, 300);
+      g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.font = "900 150px " + F; g.fillText("STOLEN", W / 2, 135);
+      g.font = "700 46px " + F; g.fillText((KIND[b.vehicle_type] || "E-bike").toUpperCase() + (b.reported_at ? " · " + day(b.reported_at).toUpperCase() : ""), W / 2, 240);
+      g.fillStyle = "#0B1B2B"; fit(b.vehicle || "Bike", W - 120, 92, "900"); g.fillText(b.vehicle || "Bike", W / 2, 390);
+      var sub = [b.color, b.year].filter(Boolean).join(" · "); if (sub) { g.fillStyle = "#2B3A4A"; fit(sub, W - 120, 54, "600"); g.fillText(sub, W / 2, 470); }
+      var box = 470, bx = (W - box) / 2, by = 530;
+      var qr = qrcode(0, "M"); qr.addData("https://erideid.com/p/?c=" + b.code); qr.make();
+      var n = qr.getModuleCount(), cell = Math.floor((box - 40) / n), off = Math.floor((box - cell * n) / 2);
+      g.fillStyle = "#000"; for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (qr.isDark(r, c)) g.fillRect(bx + off + c * cell, by + off + r * cell, cell, cell);
+      g.fillStyle = "#2B3A4A"; g.font = "600 36px " + F; g.fillText("Scan for details · " + b.code, W / 2, by + box + 40);
+      g.fillStyle = "#0B1B2B"; g.fillRect(0, 1120, W, 230);
+      g.fillStyle = "#fff"; fit("Seen it? Don't confront anyone.", W - 100, 52, "800"); g.fillText("Seen it? Don't confront anyone.", W / 2, 1175);
+      var call = "Call " + (b.shop || "the shop") + (b.shop_phone ? " " + b.shop_phone : "") + " or the police";
+      g.fillStyle = "#2CC9B9"; fit(call, W - 100, 46, "700"); g.fillText(call, W / 2, 1245);
+      g.fillStyle = "#9FB0C0"; g.font = "500 30px " + F; g.fillText("eRideID · erideid.com", W / 2, 1310);
+      cv.toBlob(done, "image/png");
+    };
+    if (window.qrcode) go(); else { var sc = document.createElement("script"); sc.src = "/app/vendor/erx-qr-144.js"; sc.onload = go; document.head.appendChild(sc); }
+  }
+  document.addEventListener("click", function (e) {
+    var sb = e.target.closest && e.target.closest("#stolenshare"); if (!sb || !window.__stolenBike) return;
+    var b = window.__stolenBike, so = document.getElementById("stolenout"); sb.disabled = true;
+    stolenImage(b, function (blob) {
+      sb.disabled = false;
+      var url = URL.createObjectURL(blob), file = new File([blob], "stolen-" + b.code + ".png", { type: "image/png" });
+      var text = "STOLEN: " + b.vehicle + (b.color ? " (" + b.color + ")" : "") + (b.reported_at ? ", reported " + day(b.reported_at) : "") + ". If you see it, don't confront anyone. Call " + (b.shop || "the shop") + (b.shop_phone ? " " + b.shop_phone : "") + " or the police. Details: https://erideid.com/p/?c=" + b.code;
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], text: text }).catch(function () {}); }
+      so.innerHTML = '<img src="' + url + '" alt="Stolen alert picture" style="width:100%;border-radius:10px;margin-top:12px;border:1px solid #E2E7EC"><p class="small" style="margin:8px 0 4px"><a href="' + url + '" download="stolen-' + esc(b.code) + '.png">Download the picture</a> · long-press it to save on a phone</p><label class="small" for="stolentext" style="font-weight:700">Text to paste with it</label><textarea id="stolentext" readonly style="width:100%;min-height:96px;font:inherit;font-size:15px;padding:8px;border-radius:8px;border:1px solid #C9D2DA">' + esc(text) + "</textarea>";
+    });
+  });
   function crashAlert(action, pos) {
     if (!FAMILY_ALERTS || !code || demo) return Promise.resolve(true);
     var cc = pos && pos.coords;
@@ -151,9 +188,11 @@ a{color:#0E7C70}
     }
     document.title = (b.status === "stolen" ? "REPORTED STOLEN · " : "") + b.vehicle + " · eRideID";
     if (b.status === "stolen") {
+      window.__stolenBike = b;
       main.innerHTML = '<div class="card stolen" role="alert"><h1>⚠ REPORTED STOLEN</h1><p>This ' + esc((KIND[b.vehicle_type] || "bike").toLowerCase()) + " was reported stolen" + (b.reported_at ? " on <b>" + esc(day(b.reported_at)) + "</b>" : "") + (b.police_report_filed ? " and a police report was filed" : "") + ".</p>" +
         "<p><b>Don't buy it.</b> If someone is selling it, walk away and tell the police.</p><p><b>Stay safe:</b> don't confront anyone or try to take it.</p></div>" +
-        '<div class="card">' + details(b) + "</div>" + tipForm(b);
+        '<div class="card">' + details(b) + "</div>" +
+        '<div class="card"><h2 style="margin:0 0 6px;font-size:20px">📣 Help spread the word</h2><p class="small" style="margin:0 0 10px">Get a ready-made STOLEN picture to post in local Facebook groups, Nextdoor or a group chat. More eyes, better odds.</p><button type="button" class="callbtn" id="stolenshare" style="width:100%;border:0;cursor:pointer;font:inherit;font-weight:800">Share stolen alert</button><div id="stolenout"></div></div>' + tipForm(b);
     } else {
       main.innerHTML = (b.crash ? crashCard(b.crash) : "") + '<div class="card ok"><h1>Registered bike ✓</h1><p>This bike has an eRideID passport. Its service history is kept by ' + esc(b.shop) + ".</p>" + details(b) +
         '<p class="small muted">Buying it used? It is not reported stolen right now. Ask the seller to transfer the passport through the shop.</p></div>' + tipForm(b);

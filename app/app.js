@@ -955,6 +955,7 @@
       (unread ? '<button class="btn ghost small" data-action="tipsread">Mark messages read</button>' : "") : "";
     if (th) {
       return '<div class="card theft on"><h2>⚠ Reported stolen</h2><p>Reported ' + esc(when(th.reported_at)) + (th.police_report ? " · police report <b>" + esc(th.police_report) + "</b>" : " · no police report number yet") + "</p>" +
+        '<p><a class="btn small" href="/p/?c=' + encodeURIComponent(b.passport_code) + '" target="_blank" rel="noopener">📣 Share stolen alert</a> <span class="small muted">Opens the sticker page: tap <b>Share stolen alert</b> and send the picture to the owner to post in local Facebook groups and Nextdoor.</span></p>' +
         (th.note ? "<p>" + esc(th.note) + "</p>" : "") +
         '<p class="small">Anyone who scans the sticker now sees a red <b>REPORTED STOLEN</b> warning, and any eRideID shop that scans it or types the serial number is warned. Owner details are never shown.</p>' +
         '<form data-form="recovered" data-id="' + b.id + '"><label>Recovered? Add a note (optional)</label><input name="note" maxlength="1000" placeholder="e.g. Found by police on 5th St"><button class="btn lime" type="submit">Mark recovered</button></form>' + tipsHtml + "</div>";
