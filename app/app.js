@@ -769,6 +769,10 @@
       '<form data-form="kitpage"><label class="inline"><input type="checkbox" name="enabled"' + (sh.kit_enabled ? " checked" : "") + dis + '> Show my kit page</label>' +
       '<label for="kp-s">Page address</label><div class="row" style="justify-content:flex-start;gap:6px;flex-wrap:nowrap"><span class="small muted" style="white-space:nowrap">erideid.com/kit/?s=</span><input id="kp-s" name="slug" maxlength="40" value="' + esc(sh.kit_slug || guess) + '"' + dis + '></div>' +
       [0, 1, 2].map(function (i) { return row(offers[i], i); }).join("") +
+      '<div class="grid3"><div><label for="kp-z">Shop ZIP code</label><input id="kp-z" name="zip" inputmode="numeric" maxlength="5" value="' + esc(sh.kit_zip || "") + '" placeholder="34957"' + dis + '></div>' +
+      '<div><label for="kp-c">Town shown to riders</label><input id="kp-c" name="city" maxlength="60" value="' + esc(sh.kit_city || "") + '" placeholder="Jensen Beach, FL"' + dis + '></div>' +
+      '<div><label>&nbsp;</label><label class="inline"><input type="checkbox" name="ships"' + (sh.kit_ships ? " checked" : "") + dis + '> We mail kits anywhere in the US</label></div></div>' +
+      '<p class="small muted">Riders who search <a href="https://erideid.com/protect/" target="_blank" rel="noopener">erideid.com/protect</a> by ZIP see you when you\'re near them. Tick "mail kits" to also show up for riders with no shop nearby.</p>' +
       '<label for="kp-n">Shipping note (shown on the page)</label><input id="kp-n" name="note" maxlength="300" value="' + esc(sh.kit_note || "") + '" placeholder="e.g. We print and mail kits within 2 business days. Shipping included."' + dis + '>' +
       '<p class="small muted">Leave a checkout link empty and that offer shows a "Call to order" button with your shop phone.</p>' +
       (owner ? '<button class="btn lime" type="submit">Save kit page</button>' : '<p class="small muted">Only the owner can change this.</p>') + "</form></div>";
@@ -1562,6 +1566,7 @@
           return { label: lb, price: Number(pr), months: parseInt(mo, 10), url: url || null };
         }).filter(Boolean);
         await rpc("set_kit_page", { p_shop: S.shop.id, p_enabled: !!f.elements.enabled.checked, p_slug: val(f, "slug"), p_offers: offers, p_note: val(f, "note") || null });
+        await rpc("set_kit_reach", { p_shop: S.shop.id, p_zip: val(f, "zip") || null, p_city: val(f, "city") || null, p_ships: !!f.elements.ships.checked });
         await reload(true); await render();
       }, "Kit page saved.");
       case "protectiondefaults": return act(async function () {

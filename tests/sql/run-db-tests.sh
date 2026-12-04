@@ -6,11 +6,11 @@ cd "$(dirname "$0")/../.."
 q() { psql "$PGURL" -v ON_ERROR_STOP=1 -q "$@"; }
 q -f tests/sql/supabase_stub.sql
 for f in sql/001_schema_rls.sql sql/002_build28.sql sql/004_tighten_permissions.sql sql/005_access_requests.sql \
-         sql/006_billing_admin.sql sql/008_vehicles.sql sql/009_speed_and_error_log.sql sql/011_more_indexes.sql sql/012_customer_messages.sql sql/014_stolen_bikes.sql sql/016_public_stolen_check.sql sql/018_theft_protection_plans.sql sql/020_protection_mail_kits.sql sql/022_kit_pages.sql sql/024_crash_id.sql; do
+         sql/006_billing_admin.sql sql/008_vehicles.sql sql/009_speed_and_error_log.sql sql/011_more_indexes.sql sql/012_customer_messages.sql sql/014_stolen_bikes.sql sql/016_public_stolen_check.sql sql/018_theft_protection_plans.sql sql/020_protection_mail_kits.sql sql/022_kit_pages.sql sql/024_crash_id.sql sql/026_kit_finder.sql; do
   echo "loading $f"; q -f "$f" >/dev/null
 done
 fail=0
-for t in sql/003_rls_tests.sql sql/007_billing_tests.sql sql/010_error_log_tests.sql sql/013_message_tests.sql sql/015_stolen_tests.sql sql/017_public_stolen_tests.sql sql/019_protection_tests.sql sql/021_mail_kit_tests.sql sql/023_kit_page_tests.sql sql/025_crash_id_tests.sql; do
+for t in sql/003_rls_tests.sql sql/007_billing_tests.sql sql/010_error_log_tests.sql sql/013_message_tests.sql sql/015_stolen_tests.sql sql/017_public_stolen_tests.sql sql/019_protection_tests.sql sql/021_mail_kit_tests.sql sql/023_kit_page_tests.sql sql/025_crash_id_tests.sql sql/027_kit_finder_tests.sql; do
   out=$(psql "$PGURL" -v ON_ERROR_STOP=1 -q -tA -f "$t" 2>&1)
   summary=$(echo "$out" | grep -E '^[0-9]+ passed, [0-9]+ failed' | head -1)
   echo "$t: ${summary:-no summary}"
