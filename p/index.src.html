@@ -62,13 +62,14 @@ a{color:#0E7C70}
       (b.color ? "<div>Colour</div><div>" + esc(b.color) + "</div>" : "") +
       "<div>Type</div><div>" + esc(KIND[b.vehicle_type] || "E-bike") + "</div>" +
       '<div>Passport</div><div class="code">' + esc(b.code) + "</div>" +
-      "<div>Registered by</div><div>" + esc(b.shop) + (b.shop_phone ? " · " + tel(b.shop_phone) : "") + "</div>" +
+      "<div>Registered by</div><div>" + esc(b.shop) + (b.shop_phone && b.status !== "stolen" ? " · " + tel(b.shop_phone) : "") + "</div>" +
       (b.protected_until ? "<div>Protection</div><div><b>🛡 Theft Protection</b> until " + esc(day(b.protected_until + "T12:00:00")) + "</div>" : "") + "</div>";
   }
   function tipForm(b) {
     var stolen = b.status === "stolen";
-    return '<div class="card" id="tipcard"><h2>' + (stolen ? "Seen this bike? Tell the shop" : "Found this bike?") + "</h2>" +
-      '<p class="small muted">Your message goes to ' + esc(b.shop) + ", who can reach the owner. The owner's details stay private, and so do yours unless you add them.</p>" +
+    return '<div class="card" id="tipcard"><h2>' + (stolen ? "Seen this bike? Call the police" : "Found this bike?") + "</h2>" +
+      (stolen ? '<p class="small"><b>Call the police first</b> (911 if it\'s happening right now). Don\'t confront anyone. You can also leave a note below for the owner.</p>' : "") +
+      '<p class="small muted">' + (stolen ? "Your note is passed to the owner." : "Your message goes to " + esc(b.shop) + ", who can reach the owner.") + " The owner's details stay private, and so do yours unless you add them.</p>" +
       '<form id="tip"><label for="k">What happened?</label><select id="k">' +
       (stolen ? '<option value="seen">I saw this bike somewhere</option><option value="found">I have this bike / found it</option>' :
                 '<option value="found">I found this bike</option><option value="seen">I saw it somewhere odd</option>') +
@@ -128,7 +129,7 @@ a{color:#0E7C70}
       g.fillStyle = "#2B3A4A"; g.font = "600 36px " + F; g.fillText("Scan for details · " + b.code, W / 2, by + box + 40);
       g.fillStyle = "#0B1B2B"; g.fillRect(0, 1120, W, 230);
       g.fillStyle = "#fff"; fit("Seen it? Don't confront anyone.", W - 100, 52, "800"); g.fillText("Seen it? Don't confront anyone.", W / 2, 1175);
-      var call = "Call " + (b.shop || "the shop") + (b.shop_phone ? " " + b.shop_phone : "") + " or the police";
+      var call = "Call the police · 911 if it's happening now";
       g.fillStyle = "#2CC9B9"; fit(call, W - 100, 46, "700"); g.fillText(call, W / 2, 1245);
       g.fillStyle = "#9FB0C0"; g.font = "500 30px " + F; g.fillText("eRideID · erideid.com", W / 2, 1310);
       cv.toBlob(done, "image/png");
@@ -141,7 +142,7 @@ a{color:#0E7C70}
     stolenImage(b, function (blob) {
       sb.disabled = false;
       var url = URL.createObjectURL(blob), file = new File([blob], "stolen-" + b.code + ".png", { type: "image/png" });
-      var text = "STOLEN: " + b.vehicle + (b.color ? " (" + b.color + ")" : "") + (b.reported_at ? ", reported " + day(b.reported_at) : "") + ". If you see it, don't confront anyone. Call " + (b.shop || "the shop") + (b.shop_phone ? " " + b.shop_phone : "") + " or the police. Details: https://erideid.com/p/?c=" + b.code;
+      var text = "STOLEN: " + b.vehicle + (b.color ? " (" + b.color + ")" : "") + (b.reported_at ? ", reported " + day(b.reported_at) : "") + ". If you see it, don't confront anyone. Call the police (911 if it's happening now). Details: https://erideid.com/p/?c=" + b.code;
       if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], text: text }).catch(function () {}); }
       so.innerHTML = '<img src="' + url + '" alt="Stolen alert picture" style="width:100%;border-radius:10px;margin-top:12px;border:1px solid #E2E7EC"><p class="small" style="margin:8px 0 4px"><a href="' + url + '" download="stolen-' + esc(b.code) + '.png">Download the picture</a> · long-press it to save on a phone</p><label class="small" for="stolentext" style="font-weight:700">Text to paste with it</label><textarea id="stolentext" readonly style="width:100%;min-height:96px;font:inherit;font-size:15px;padding:8px;border-radius:8px;border:1px solid #C9D2DA">' + esc(text) + "</textarea>";
     });

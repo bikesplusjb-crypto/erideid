@@ -95,7 +95,7 @@ footer{text-align:center;font-size:14px;color:var(--muted);padding:0 18px 30px}f
   function stolenCard(m) {
     return '<div class="res stolen" role="alert"><h2>⚠ Reported stolen</h2><p>This ' + (m.vehicle_type === "escooter" ? "e-scooter" : "bike") + " was reported stolen" + (m.reported_at ? " on <b>" + esc(day(m.reported_at)) + "</b>" : "") + (m.police_report_filed ? " and a police report was filed" : "") +
       ". <b>Don't buy it,</b> and don't confront the seller. Walk away and tell the police.</p><div class=\"kv\"><div>Vehicle</div><div><b>" + esc(m.vehicle) + "</b>" + (m.year ? " (" + esc(m.year) + ")" : "") + "</div>" +
-      (m.color ? "<div>Colour</div><div>" + esc(m.color) + "</div>" : "") + "<div>Reported by</div><div>" + esc(m.shop) + (m.shop_phone ? " · " + tel(m.shop_phone) : "") + "</div></div></div>";
+      (m.color ? "<div>Colour</div><div>" + esc(m.color) + "</div>" : "") + "</div></div>";
   }
   function norm(x) { return String(x || "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1").replace(/S/g, "5"); }
   function bikeIndex(serial) {
