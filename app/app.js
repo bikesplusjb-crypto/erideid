@@ -667,7 +667,7 @@
   function vBike(id) {
     var b = bikeById(id); if (!b) return notFound();
     var tickets = S.tickets.filter(function (t) { return t.bike_id === id; });
-    return '<div class="row" style="margin-bottom:12px"><h1>' + esc(bikeName(b)) + (b.archived_at ? ' <span class="pill e-superseded">archived</span>' : "") + stolenPill(b) + protectedPill(b) + '</h1><span><a class="btn ghost" href="#/label/' + id + '">Print QR label</a><a class="btn lime" href="#/newticket?bike=' + id + '">+ New ticket</a></span></div>' +
+    return '<div class="row" style="margin-bottom:12px"><h1>' + esc(bikeName(b)) + (b.archived_at ? ' <span class="pill e-superseded">archived</span>' : "") + stolenPill(b) + protectedPill(b) + '</h1><span><a class="btn ghost" href="#/label/' + id + '">Print stickers &amp; wallet card</a><a class="btn lime" href="#/newticket?bike=' + id + '">+ New ticket</a></span></div>' +
       '<div class="card"><form data-form="editbike" data-id="' + id + '">' + bikeFields(b) + '<label>Notes</label><textarea name="notes" maxlength="2000">' + esc(b.notes || "") + "</textarea>" +
       '<button class="btn" type="submit">Save</button> <button class="btn ghost" type="button" data-action="archive" data-table="bikes" data-id="' + id + '" data-on="' + (b.archived_at ? "0" : "1") + '">' + (b.archived_at ? "Restore" : "Archive") + "</button></form></div>" +
       protectionCard(b) + crashCard(b) + theftCard(b) +
@@ -857,7 +857,7 @@
   function vLabel(id, q) {
     var b = bikeById(id); if (!b) return notFound();
     q = q || {};
-    var kind = q.size === "mini" ? "mini" : q.size === "helmet" ? "helmet" : q.size === "wallet" ? "wallet" : "main";
+    var kind = { main: "main", mini: "mini", helmet: "helmet", wallet: "wallet" }[q.size] || "all";
     var printer = q.printer || (function () { try { return localStorage.getItem("ebp.labelPrinter"); } catch (e) { return null; } })() || "zebra";
     if (printer !== "sheet") printer = "zebra";
     try { localStorage.setItem("ebp.labelPrinter", printer); } catch (e) {}
@@ -867,33 +867,42 @@
     var link = function (k, p) { return "#/label/" + id + "?size=" + k + "&printer=" + p; };
     var tab = function (k, txt) { return '<a class="btn' + (kind === k ? "" : " ghost") + ' small" href="' + link(k, printer) + '">' + txt + "</a>"; };
     var ptab = function (p, txt) { return '<a class="btn' + (printer === p ? "" : " ghost") + ' small" href="' + link(kind, p) + '">' + txt + "</a>"; };
-    var tabs = '<div class="row no-print" style="justify-content:flex-start;margin-bottom:6px">' + tab("main", "Main sticker") + tab("mini", "Hidden mini sticker") + tab("helmet", "Helmet sticker") + tab("wallet", "Wallet card") + (function () { var pl = activePlan(id); return pl ? '<a class="btn ghost small" href="#/certificate/' + pl.id + '">Certificate</a>' : ""; })() + "</div>" +
+    var tabs = '<div class="row no-print" style="justify-content:flex-start;margin-bottom:6px">' + tab("all", "All 3 stickers") + tab("main", "Main sticker") + tab("mini", "Hidden mini sticker") + tab("helmet", "Helmet sticker") + tab("wallet", "Wallet card") + (function () { var pl = activePlan(id); return pl ? '<a class="btn ghost small" href="#/certificate/' + pl.id + '">Certificate</a>' : ""; })() + "</div>" +
       (kind === "wallet" ? "" : '<div class="row no-print" style="justify-content:flex-start;margin-bottom:8px"><span class="small muted">Printer:</span>' + ptab("zebra", "Label printer (2″ × 1.25″)") + ptab("sheet", "Regular printer") + "</div>");
     if (kind === "wallet") {
       setLabelPage("");
       return '<div class="row no-print" style="margin-bottom:12px"><h1>Wallet card</h1><span><button class="btn lime" data-action="print">Print</button><a class="btn ghost" href="#/bike/' + id + '">Back to bike</a></span></div>' + tabs + walletCardHtml(b, activePlan(id));
     }
     var help = {
+      all: "Prints the main sticker, the hidden mini sticker and the helmet sticker in one go" + (printer === "zebra" ? ", one per label." : ", on one sheet.") + " Main: top tube or seat tube, where it's seen. Mini: hidden (under the seat, battery tray or bottom bracket). Helmet: back of the rider's helmet" + (b.crash_public ? "." : ' (turn on <a href="#/bike/' + id + '">Crash ID</a> so it shows the emergency-contact button).') + " The wallet card is the last tab: it prints on your regular printer.",
       main: "Put it where it's seen (top tube or seat tube). Anyone can scan it with a phone camera: they see the bike is registered, or a red STOLEN warning if it's been reported, and can message your shop. Owner details are never shown.",
       mini: "Same passport code, QR only. Hide it where a thief won't look: under the seat, inside the battery tray, under the motor cover or under the bottom bracket. If the main sticker is peeled off, this one still proves whose bike it is. Trim around the QR with scissors if you need it smaller.",
       helmet: "Goes on the back of the rider's helmet. In a crash the rider and bike can end up apart: this sticker opens the same page, with the <b>Call emergency contact</b> button" + (b.crash_public ? "" : ' <b>once you turn on Crash ID</b> on the <a href="#/bike/' + id + '">bike page</a>') + "."
     }[kind];
     var tips = printer === "zebra" ? '<p class="no-print small muted">In the print window choose your Zebra, paper size <b>2 × 1.25 in</b>, margins <b>None</b>, scale <b>100%</b>. One sticker prints per label.</p>' : '<p class="no-print small muted">Prints at true size on regular paper. Use sticker paper and cut it out.</p>';
     var code = esc(b.passport_code), html;
+    var one = function (k) {
+      var save = kind; kind = k;
+      var h = build(); kind = save; return h;
+    };
+    var build = function () {
+    var html;
     if (printer === "zebra") {
-      setLabelPage("@page{size:2in 1.25in;margin:0}");
       if (kind === "mini") html = '<div class="zl mini"><div class="q">' + svg + '</div><div class="zc">' + code + "</div></div>";
       else if (kind === "helmet") html = '<div class="zl"><div class="q">' + svg + '</div><div class="t"><div class="zh">IN A<br>CRASH?</div><div class="zh2">SCAN ME</div><div class="zs">Emergency contact</div><div class="zc">' + code + "</div></div></div>";
       else html = '<div class="zl"><div class="q">' + svg + '</div><div class="t"><div class="zb">eRideID</div><div class="zr">REGISTERED</div><div class="zs">Stolen bikes are reported. Scan to check.</div><div class="zc">' + code + '</div><div class="zs zshop">' + esc(S.shop.name) + "</div></div></div>";
       html = '<div class="zwrap">' + html + "</div>";
     } else {
-      setLabelPage("");
       if (kind === "mini") html = '<div class="label mini"><div class="qr">' + svg + '</div><div class="code">' + code + "</div></div>";
       else if (kind === "helmet") html = '<div class="label helmet"><div class="hl-top">IN A CRASH?<br>SCAN ME</div><div style="width:1.1in;margin:0 auto">' + svg + '</div><div class="code">' + code + "</div></div>";
       else html = '<div class="label"><div class="lbrand">eRideID · REGISTERED</div><div style="width:1.6in;margin:0 auto">' + svg + '</div><div class="code">' + code + '</div><div class="small">Stolen bikes are reported · scan to check</div><div class="small">' + esc(S.shop.name) + "</div></div>";
     }
-    var title = { main: "QR label", mini: "Hidden mini sticker", helmet: "Helmet sticker" }[kind];
-    return '<div class="row no-print" style="margin-bottom:12px"><h1>' + title + '</h1><span><button class="btn lime" data-action="print">Print label</button><a class="btn ghost" href="#/bike/' + id + '">Back to bike</a></span></div>' + tabs + '<p class="no-print muted small">' + help + "</p>" + tips + html;
+    return html;
+    };
+    setLabelPage(printer === "zebra" ? "@page{size:2in 1.25in;margin:0}" : "");
+    html = kind === "all" ? '<div class="lblset ' + printer + '">' + one("main") + one("mini") + one("helmet") + "</div>" : build();
+    var title = { all: "Print stickers", main: "Main sticker", mini: "Hidden mini sticker", helmet: "Helmet sticker" }[kind];
+    return '<div class="row no-print" style="margin-bottom:12px"><h1>' + title + '</h1><span><button class="btn lime" data-action="print">' + (kind === "all" ? "Print all 3" : "Print label") + '</button><a class="btn ghost" href="#/bike/' + id + '">Back to bike</a></span></div>' + tabs + '<p class="no-print muted small">' + help + "</p>" + tips + html;
   }
 
   /* ----- inventory ----- */
