@@ -50,9 +50,12 @@ h3.grp{font-size:16px;text-transform:uppercase;letter-spacing:.06em;color:var(--
 .why div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}.why b{display:block;margin-bottom:4px}
 .dark{background:var(--ink);color:#fff;border-radius:14px;padding:20px;margin-top:16px}.dark h2{margin:0 0 6px;font-size:20px}.dark p{margin:0 0 12px;color:#C9D4DE}
 .dark a{display:inline-block;background:var(--teal);color:var(--ink);font-weight:700;text-decoration:none;padding:11px 16px;border-radius:10px;margin:0 8px 8px 0}
+.xmas{background:#B91C1C;color:#fff;font-size:15px;line-height:1.35}.xmas .in{max-width:1120px;margin:0 auto;padding:9px 44px 9px 16px;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;position:relative;text-align:center}.xmas b{font-weight:800}.xmas a.go{background:#fff;color:#B91C1C;font-weight:800;text-decoration:none;padding:7px 14px;border-radius:999px;white-space:nowrap}.xmas a.go:hover{background:#FFE4E4}.xmas button{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:0;color:#fff;font-size:22px;line-height:1;cursor:pointer;padding:6px 10px}@media(max-width:560px){.xmas .long{display:none}}
 </style>
 </head>
 <body>
+<div class="xmas" id="xmas" role="region" aria-label="Holiday gift offer" hidden><div class="in"><span>🎁 <b>Give the gift of safety this Christmas.</b> <span class="long">Theft Protection + Crash ID kit, $24.95, mailed anywhere in the US.</span></span><a class="go" href="/kit/?s=bikes-plus">Get a gift kit →</a><button type="button" aria-label="Close" onclick="document.getElementById('xmas').hidden=true;try{sessionStorage.setItem('ebp.xmas','0')}catch(e){}">×</button></div></div>
+<script>(function(){var d=new Date();var on=(d.getMonth()===10&&d.getDate()>=20)||(d.getMonth()===11&&d.getDate()<=25);var x=null;try{x=sessionStorage.getItem('ebp.xmas')}catch(e){}if(on&&x!=='0')document.getElementById('xmas').hidden=false;})();</script>
 <header><div class="wrap"><a class="logo" href="/"><img src="/favicon.svg" alt="">eRideID</a></div></header>
 <main class="wrap">
   <p class="shop">Theft Protection</p>

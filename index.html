@@ -192,9 +192,12 @@ footer{background:var(--ink);color:#9FB2C4;padding:44px 0;font-size:14.5px}
 footer .wrap{display:flex;gap:18px 30px;flex-wrap:wrap;align-items:center;justify-content:space-between}
 footer a{color:#DCE6EF;text-decoration:none}footer a:hover{text-decoration:underline}
 footer .links{display:flex;gap:20px;flex-wrap:wrap}
+.xmas{background:#B91C1C;color:#fff;font-size:15px;line-height:1.35}.xmas .in{max-width:1120px;margin:0 auto;padding:9px 44px 9px 16px;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;position:relative;text-align:center}.xmas b{font-weight:800}.xmas a.go{background:#fff;color:#B91C1C;font-weight:800;text-decoration:none;padding:7px 14px;border-radius:999px;white-space:nowrap}.xmas a.go:hover{background:#FFE4E4}.xmas button{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:0;color:#fff;font-size:22px;line-height:1;cursor:pointer;padding:6px 10px}@media(max-width:560px){.xmas .long{display:none}}
 </style>
 </head>
 <body>
+<div class="xmas" id="xmas" role="region" aria-label="Holiday gift offer" hidden><div class="in"><span>🎁 <b>Give the gift of safety this Christmas.</b> <span class="long">Theft Protection + Crash ID kit, $24.95, mailed anywhere in the US.</span></span><a class="go" href="/kit/?s=bikes-plus">Get a gift kit →</a><button type="button" aria-label="Close" onclick="document.getElementById('xmas').hidden=true;try{sessionStorage.setItem('ebp.xmas','0')}catch(e){}">×</button></div></div>
+<script>(function(){var d=new Date();var on=(d.getMonth()===10&&d.getDate()>=20)||(d.getMonth()===11&&d.getDate()<=25);var x=null;try{x=sessionStorage.getItem('ebp.xmas')}catch(e){}if(on&&x!=='0')document.getElementById('xmas').hidden=false;})();</script>
 
 <header class="hdr">
   <div class="wrap bar">
