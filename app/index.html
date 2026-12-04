@@ -13282,7 +13282,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
      Crashes and unexpected save failures are sent to client_errors so the software
      owner sees them on the Admin page. Never sends form contents or customer data:
      only the error message, the page (#/route, no query) and the browser. */
-  var APP_VERSION = "e3eec1af", reported = 0, lastReport = "";
+  var APP_VERSION = "bc46e264", reported = 0, lastReport = "";
   function reportError(kind, err) {
     try {
       if (!sb || !S.user || reported >= 10) return;
@@ -14016,22 +14016,26 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   function vWalletCard(id) {
     var p = (S.plans || []).filter(function (x) { return x.id === id; })[0]; if (!p) return notFound();
     var b = bikeById(p.bike_id); if (!b) return notFound();
+    return '<div class="row no-print" style="margin-bottom:12px"><h1>Wallet card</h1><span><button class="btn lime" data-action="print">Print</button><a class="btn ghost" href="#/certificate/' + p.id + '">Certificate</a><a class="btn ghost" href="#/bike/' + b.id + '">Back to bike</a></span></div>' +
+      walletCardHtml(b, p);
+  }
+  // Credit-card-size wallet card for a bike. With a plan: Theft Protection + end date; without: Registered.
+  function walletCardHtml(b, p) {
     var c = byId(S.customers, b.customer_id) || {};
     var url = PASSPORT_URL + encodeURIComponent(b.passport_code), svg = "";
     if (window.qrcode) { var qr = window.qrcode(0, "M"); qr.addData(url); qr.make(); svg = qr.createSvgTag({ cellSize: 4, margin: 1, scalable: true }); }
     var bike = [b.brand, b.model].filter(Boolean).join(" ") || bikeName(b);
     var line = function (k, v) { return v ? '<div class="wc-l"><span>' + k + "</span><b>" + v + "</b></div>" : ""; };
     var phone = S.shop.contact_phone ? esc(S.shop.contact_phone) : "";
-    var front = '<div class="wc wc-front"><div class="wc-band"><span class="wc-logo">eRideID</span><span class="wc-tag">THEFT PROTECTION</span></div>' +
+    var front = '<div class="wc wc-front"><div class="wc-band"><span class="wc-logo">eRideID</span><span class="wc-tag">' + (p ? "THEFT PROTECTION" : "BIKE PASSPORT") + "</span></div>" +
       '<div class="wc-in">' + line("Owner", esc(c.name || "")) + line("Bike", esc(bike) + (b.color ? " · " + esc(b.color) : "")) +
       line("Serial", '<span class="mono">' + esc(b.serial_number || "—") + "</span>") +
-      '<div class="wc-until">Protected until <b>' + esc(dayLabel(p.ends_on)) + "</b></div>" +
-      '<div class="wc-foot"><span>' + esc(S.shop.name) + (phone ? " · " + phone : "") + '</span><span class="mono">' + esc(p.certificate_no) + "</span></div></div></div>";
+      '<div class="wc-until">' + (p ? "Protected until <b>" + esc(dayLabel(p.ends_on)) + "</b>" : "<b>Registered</b> with eRideID") + "</div>" +
+      '<div class="wc-foot"><span>' + esc(S.shop.name) + (phone ? " · " + phone : "") + '</span><span class="mono">' + esc(p ? p.certificate_no : b.passport_code) + "</span></div></div></div>";
     var back = '<div class="wc wc-back"><div class="wc-qr">' + (svg || "") + '<div class="mono wc-code">' + esc(b.passport_code) + "</div></div>" +
       '<div class="wc-help"><b>If your bike is stolen</b><ol><li>Call the police. Get a report number.</li><li>Call ' + esc(S.shop.name) + (phone ? " <b>" + phone + "</b>" : "") + " the same day.</li></ol>" +
-      "<p>We mark it stolen: anyone who scans its sticker sees a warning.</p><p class=\"wc-fine\">" + (p.owner_installed ? "Details provided by owner. " : "") + "Registration and theft-reporting service, not insurance.</p></div></div>";
-    return '<div class="row no-print" style="margin-bottom:12px"><h1>Wallet card</h1><span><button class="btn lime" data-action="print">Print</button><a class="btn ghost" href="#/certificate/' + p.id + '">Certificate</a><a class="btn ghost" href="#/bike/' + b.id + '">Back to bike</a></span></div>' +
-      '<p class="no-print muted small">Print on card stock at 100% size (turn off "fit to page"). Cut around the outside, fold on the dotted line, and glue or laminate. Fits a wallet like a credit card. Or print the front and back on a 4″ × 2″ polyester label and stick it on a blank plastic card.</p>' +
+      "<p>We mark it stolen: anyone who scans its sticker sees a warning.</p><p class=\"wc-fine\">" + (p && p.owner_installed ? "Details provided by owner. " : "") + "Registration and theft-reporting service, not insurance.</p></div></div>";
+    return '<p class="no-print muted small">Print on card stock with your <b>regular printer</b> at 100% size (turn off "fit to page"). Cut around the outside, fold on the dotted line, and glue or laminate. Fits a wallet like a credit card.</p>' +
       '<div class="wc-sheet">' + front + '<div class="wc-fold"></div>' + back + "</div>";
   }
   // Install sheet for mail-order / gift kits: goes in the envelope with the stickers and wallet card.
@@ -14092,7 +14096,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   function vLabel(id, q) {
     var b = bikeById(id); if (!b) return notFound();
     q = q || {};
-    var kind = q.size === "mini" ? "mini" : q.size === "helmet" ? "helmet" : "main";
+    var kind = q.size === "mini" ? "mini" : q.size === "helmet" ? "helmet" : q.size === "wallet" ? "wallet" : "main";
     var printer = q.printer || (function () { try { return localStorage.getItem("ebp.labelPrinter"); } catch (e) { return null; } })() || "zebra";
     if (printer !== "sheet") printer = "zebra";
     try { localStorage.setItem("ebp.labelPrinter", printer); } catch (e) {}
@@ -14102,8 +14106,12 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var link = function (k, p) { return "#/label/" + id + "?size=" + k + "&printer=" + p; };
     var tab = function (k, txt) { return '<a class="btn' + (kind === k ? "" : " ghost") + ' small" href="' + link(k, printer) + '">' + txt + "</a>"; };
     var ptab = function (p, txt) { return '<a class="btn' + (printer === p ? "" : " ghost") + ' small" href="' + link(kind, p) + '">' + txt + "</a>"; };
-    var tabs = '<div class="row no-print" style="justify-content:flex-start;margin-bottom:6px">' + tab("main", "Main sticker") + tab("mini", "Hidden mini sticker") + tab("helmet", "Helmet sticker") + (function () { var pl = activePlan(id); return pl ? '<a class="btn ghost small" href="#/card/' + pl.id + '">Wallet card</a><a class="btn ghost small" href="#/certificate/' + pl.id + '">Certificate</a>' : '<span class="small muted">Wallet card + certificate: sell a Theft Protection plan on the <a href="#/bike/' + id + '">bike page</a> first.</span>'; })() + "</div>" +
-      '<div class="row no-print" style="justify-content:flex-start;margin-bottom:8px"><span class="small muted">Printer:</span>' + ptab("zebra", "Label printer (2″ × 1.25″)") + ptab("sheet", "Regular printer") + "</div>";
+    var tabs = '<div class="row no-print" style="justify-content:flex-start;margin-bottom:6px">' + tab("main", "Main sticker") + tab("mini", "Hidden mini sticker") + tab("helmet", "Helmet sticker") + tab("wallet", "Wallet card") + (function () { var pl = activePlan(id); return pl ? '<a class="btn ghost small" href="#/certificate/' + pl.id + '">Certificate</a>' : ""; })() + "</div>" +
+      (kind === "wallet" ? "" : '<div class="row no-print" style="justify-content:flex-start;margin-bottom:8px"><span class="small muted">Printer:</span>' + ptab("zebra", "Label printer (2″ × 1.25″)") + ptab("sheet", "Regular printer") + "</div>");
+    if (kind === "wallet") {
+      setLabelPage("");
+      return '<div class="row no-print" style="margin-bottom:12px"><h1>Wallet card</h1><span><button class="btn lime" data-action="print">Print</button><a class="btn ghost" href="#/bike/' + id + '">Back to bike</a></span></div>' + tabs + walletCardHtml(b, activePlan(id));
+    }
     var help = {
       main: "Put it where it's seen (top tube or seat tube). Anyone can scan it with a phone camera: they see the bike is registered, or a red STOLEN warning if it's been reported, and can message your shop. Owner details are never shown.",
       mini: "Same passport code, QR only. Hide it where a thief won't look: under the seat, inside the battery tray, under the motor cover or under the bottom bracket. If the main sticker is peeled off, this one still proves whose bike it is. Trim around the QR with scissors if you need it smaller.",
