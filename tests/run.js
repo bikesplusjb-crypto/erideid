@@ -9,6 +9,13 @@ let failed = 0;
 const fail = msg => { failed++; console.log("  FAIL  " + msg); };
 const ok = msg => console.log("  ok    " + msg);
 
+/* ---------- 0. every app script parses (a typo here blanks the whole app) ---------- */
+{
+  const files = fs.readdirSync(path.join(ROOT, "app")).filter(f => /\.js$/.test(f) && f !== "config.js");
+  const bad = files.filter(f => { try { new (require("vm").Script)(fs.readFileSync(path.join(ROOT, "app", f), "utf8"), { filename: f }); return false; } catch (e) { fail("app/" + f + " has a syntax error: " + e.message); return true; } });
+  if (!bad.length) ok("all " + files.length + " app scripts parse");
+}
+
 /* ---------- 1. app rules ---------- */
 console.log("Shop app");
 {

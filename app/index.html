@@ -124,6 +124,8 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .cert-qr{width:1.5in;text-align:center;flex:none}
 .cert-how{margin-top:18px;padding:12px 14px;background:#F2FBF9;border-radius:8px;font-size:14px}
 .cert-fine{margin-top:12px;font-size:11px;color:#5B6776}
+.isheet{max-width:7.5in;margin:0 auto;background:#fff;border:2px solid #0B1B2B;border-radius:12px;padding:24px;color:#0B1B2B}
+.isteps{padding-left:20px}.isteps li{margin-bottom:8px}
 .wc-sheet{display:flex;width:6.75in;margin:0 auto;border:1px dashed #9aa4b0}
 .wc{width:3.375in;height:2.125in;box-sizing:border-box;background:#fff;color:#0B1B2B;overflow:hidden;font-size:9pt;line-height:1.25}
 .wc-fold{width:0;border-left:1px dotted #9aa4b0}
@@ -13266,7 +13268,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
      Crashes and unexpected save failures are sent to client_errors so the software
      owner sees them on the Admin page. Never sends form contents or customer data:
      only the error message, the page (#/route, no query) and the browser. */
-  var APP_VERSION = "0795e344", reported = 0, lastReport = "";
+  var APP_VERSION = "3c483588", reported = 0, lastReport = "";
   function reportError(kind, err) {
     try {
       if (!sb || !S.user || reported >= 10) return;
@@ -13450,7 +13452,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   /* ---------------- shell ---------------- */
   var NAV = [["dashboard", "Dashboard"], ["queue", "Repair queue"], ["customers", "Customers"], ["bikes", "Bikes"], ["inventory", "Inventory"], ["library", "Tech library"], ["settings", "Settings"]];
   function shell(active, body) {
-    var section = { ticket: "queue", customer: "customers", bike: "bikes", item: "inventory", newticket: "queue", label: "bikes", certificate: "bikes", card: "bikes" }[active] || active;
+    var section = { ticket: "queue", customer: "customers", bike: "bikes", item: "inventory", newticket: "queue", label: "bikes", certificate: "bikes", card: "bikes", install: "bikes" }[active] || active;
     var r = route();
     var searchVal = r.name === "queue" ? (r.q.q || "") : "";
     return '<div class="app"><aside class="side"><a class="brand" href="#/dashboard"><span class="dot">e</span><span><b>eRideID</b><small>SHOP</small></span></a>' +
@@ -13920,15 +13922,16 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         '<div class="grid3"><div><label>Price</label><input name="price" inputmode="decimal" value="' + esc(Number(S.shop.protection_price || 29.95).toFixed(2)) + '"></div>' +
         '<div><label>Term (months)</label><input name="months" inputmode="numeric" value="' + esc(S.shop.protection_months || 24) + '"></div>' +
         '<div><label>&nbsp;</label><label class="inline"><input type="checkbox" name="hidden" checked> Hidden backup sticker installed</label></div></div>' +
+        '<label class="inline"><input type="checkbox" name="kit"> Mail-order or gift kit: the owner puts the stickers on (you didn\'t check the bike)</label>' +
         '<label>Distinguishing marks (scratches, stickers, accessories)</label><input name="marks" maxlength="1000" placeholder="e.g. Rear rack, scratch on left chainstay">' +
         '<p class="small muted">Take payment in your register (Square etc.) as usual. This records the plan and prints the customer\'s certificate.</p>' +
         '<button class="btn lime" type="submit">' + label + "</button></form>";
     };
     if (cur) {
       var left = daysUntil(cur.ends_on), canRenew = left <= 60 && !next;
-      return '<div class="card protect on"><div class="row"><h2>🛡 Theft Protection: active</h2><span><a class="btn ghost small" href="#/certificate/' + cur.id + '">Print certificate</a><a class="btn ghost small" href="#/card/' + cur.id + '">Print wallet card</a></span></div>' +
+      return '<div class="card protect on"><div class="row"><h2>🛡 Theft Protection: active</h2><span><a class="btn ghost small" href="#/certificate/' + cur.id + '">Print certificate</a><a class="btn ghost small" href="#/card/' + cur.id + '">Print wallet card</a>' + (cur.owner_installed ? '<a class="btn ghost small" href="#/install/' + cur.id + '">Print install sheet</a>' : "") + '</span></div>' +
         "<p>Protected until <b>" + esc(dayLabel(cur.ends_on)) + "</b>" + (left <= 60 ? ' <span class="pill warn">' + left + " days left</span>" : "") + " · certificate <b class=\"mono\">" + esc(cur.certificate_no) + "</b> · " + esc(money(cur.price)) + " for " + cur.months + " months" +
-        (cur.hidden_sticker ? " · hidden sticker installed" : "") + "</p>" + (cur.marks ? '<p class="small">Marks: ' + esc(cur.marks) + "</p>" : "") +
+        (cur.owner_installed ? " · kit (owner installs)" : cur.hidden_sticker ? " · hidden sticker installed" : "") + "</p>" + (cur.marks ? '<p class="small">Marks: ' + esc(cur.marks) + "</p>" : "") +
         (next ? '<p class="small">Renewed: next term ' + esc(dayLabel(next.starts_on)) + " – " + esc(dayLabel(next.ends_on)) + ".</p>" : "") +
         '<p class="small muted">If the owner reports it stolen, use <b>Report stolen</b> below the same day. Help them file a police report with the serial number and this certificate.</p>' +
         (canRenew ? "<details><summary><b>Renew</b> (starts when this term ends)</summary>" + sellForm("Renew plan") + "</details>" : "") +
@@ -13945,17 +13948,17 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var url = PASSPORT_URL + encodeURIComponent(b.passport_code), svg = "";
     if (window.qrcode) { var qr = window.qrcode(0, "M"); qr.addData(url); qr.make(); svg = qr.createSvgTag({ cellSize: 4, margin: 1, scalable: true }); }
     var row = function (k, v) { return v ? "<tr><th>" + k + "</th><td>" + v + "</td></tr>" : ""; };
-    return '<div class="row no-print" style="margin-bottom:12px"><h1>Certificate</h1><span><button class="btn lime" data-action="print">Print</button><a class="btn ghost" href="#/card/' + p.id + '">Wallet card</a><a class="btn ghost" href="#/bike/' + b.id + '">Back to bike</a></span></div>' +
+    return '<div class="row no-print" style="margin-bottom:12px"><h1>Certificate</h1><span><button class="btn lime" data-action="print">Print</button><a class="btn ghost" href="#/card/' + p.id + '">Wallet card</a>' + (p.owner_installed ? '<a class="btn ghost" href="#/install/' + p.id + '">Install sheet</a>' : "") + '<a class="btn ghost" href="#/bike/' + b.id + '">Back to bike</a></span></div>' +
       '<div class="cert"><div class="cert-head"><div><div class="cert-shop">' + esc(S.shop.name) + "</div>" + (S.shop.contact_phone ? '<div class="small">' + esc(S.shop.contact_phone) + "</div>" : "") +
       '</div><div class="cert-title">Theft Protection<br><span>Certificate ' + esc(p.certificate_no) + "</span></div></div>" +
       '<div class="cert-body"><table class="cert-t">' + row("Owner", esc(c.name || "")) + row("Bike", esc([b.brand, b.model].filter(Boolean).join(" ") || bikeName(b)) + (b.model_year ? " (" + esc(b.model_year) + ")" : "")) +
       row("Colour", esc(b.color || "")) + row("Serial number", '<span class="mono">' + esc(b.serial_number || "") + "</span>") +
       row("eRideID passport", '<span class="mono">' + esc(b.passport_code) + "</span>") + row("Distinguishing marks", esc(p.marks || "")) +
-      row("Protected", esc(dayLabel(p.starts_on)) + " – " + esc(dayLabel(p.ends_on))) + row("Stickers", "Tamper-evident main sticker" + (p.hidden_sticker ? " + hidden backup sticker" : "")) + "</table>" +
+      row("Protected", esc(dayLabel(p.starts_on)) + " – " + esc(dayLabel(p.ends_on))) + row("Stickers", p.owner_installed ? "Main sticker + hidden backup sticker, supplied for the owner to put on" : "Tamper-evident main sticker" + (p.hidden_sticker ? " + hidden backup sticker" : "")) + "</table>" +
       '<div class="cert-qr">' + svg + '<div class="small">Scan to check this bike</div></div></div>' +
       '<div class="cert-how"><b>If your bike is stolen:</b> 1) Call the police and get a report number. 2) Call ' + esc(S.shop.name) + (S.shop.contact_phone ? " at " + esc(S.shop.contact_phone) : "") +
       " the same day. We'll mark it stolen: anyone who scans its sticker will see a REPORTED STOLEN warning, and every eRideID shop is alerted if it comes in. Keep this certificate with your receipt.</div>" +
-      '<p class="cert-fine">This is a bike registration and theft-reporting service, not insurance. It does not pay for or guarantee recovery of a stolen bike. Your name and phone number are never shown to people who scan the sticker.</p></div>';
+      '<p class="cert-fine">' + (p.owner_installed ? "Bike details provided by the owner; the shop has not inspected this bike. " : "") + 'This is a bike registration and theft-reporting service, not insurance. It does not pay for or guarantee recovery of a stolen bike. Your name and phone number are never shown to people who scan the sticker.</p></div>';
   }
   // Wallet card: front + back side by side; print on card stock, cut out, fold on the middle line.
   function vWalletCard(id) {
@@ -13974,10 +13977,30 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       '<div class="wc-foot"><span>' + esc(S.shop.name) + (phone ? " · " + phone : "") + '</span><span class="mono">' + esc(p.certificate_no) + "</span></div></div></div>";
     var back = '<div class="wc wc-back"><div class="wc-qr">' + (svg || "") + '<div class="mono wc-code">' + esc(b.passport_code) + "</div></div>" +
       '<div class="wc-help"><b>If your bike is stolen</b><ol><li>Call the police. Get a report number.</li><li>Call ' + esc(S.shop.name) + (phone ? " <b>" + phone + "</b>" : "") + " the same day.</li></ol>" +
-      "<p>We mark it stolen: anyone who scans its sticker sees a warning.</p><p class=\"wc-fine\">Registration and theft-reporting service, not insurance.</p></div></div>";
+      "<p>We mark it stolen: anyone who scans its sticker sees a warning.</p><p class=\"wc-fine\">" + (p.owner_installed ? "Details provided by owner. " : "") + "Registration and theft-reporting service, not insurance.</p></div></div>";
     return '<div class="row no-print" style="margin-bottom:12px"><h1>Wallet card</h1><span><button class="btn lime" data-action="print">Print</button><a class="btn ghost" href="#/certificate/' + p.id + '">Certificate</a><a class="btn ghost" href="#/bike/' + b.id + '">Back to bike</a></span></div>' +
       '<p class="no-print muted small">Print on card stock at 100% size (turn off "fit to page"). Cut around the outside, fold on the dotted line, and glue or laminate. Fits a wallet like a credit card. Or print the front and back on a 4″ × 2″ polyester label and stick it on a blank plastic card.</p>' +
       '<div class="wc-sheet">' + front + '<div class="wc-fold"></div>' + back + "</div>";
+  }
+  // Install sheet for mail-order / gift kits: goes in the envelope with the stickers and wallet card.
+  function vInstallSheet(id) {
+    var p = (S.plans || []).filter(function (x) { return x.id === id; })[0]; if (!p) return notFound();
+    var b = bikeById(p.bike_id); if (!b) return notFound();
+    var c = byId(S.customers, b.customer_id) || {};
+    var shop = esc(S.shop.name), phone = S.shop.contact_phone ? esc(S.shop.contact_phone) : "";
+    var bike = [b.brand, b.model].filter(Boolean).join(" ") || bikeName(b);
+    var need = []; if (!b.serial_number) need.push("serial number"); if (!b.color) need.push("colour");
+    return '<div class="row no-print" style="margin-bottom:12px"><h1>Install sheet</h1><span><button class="btn lime" data-action="print">Print</button><a class="btn ghost" href="#/certificate/' + p.id + '">Certificate</a><a class="btn ghost" href="#/bike/' + b.id + '">Back to bike</a></span></div>' +
+      '<p class="no-print muted small">Put this in the envelope with the 2 stickers, the wallet card and the certificate.</p>' +
+      '<div class="isheet"><div class="cert-head"><div><div class="cert-shop">' + shop + "</div>" + (phone ? '<div class="small">' + phone + "</div>" : "") + '</div><div class="cert-title">Your Theft Protection kit<br><span>' + esc(p.certificate_no) + " · " + esc(b.passport_code) + "</span></div></div>" +
+      "<p>" + (c.name ? "Hi " + esc(c.name.split(" ")[0]) + ", y" : "Y") + "our " + esc(bike) + " is registered with eRideID and protected until <b>" + esc(dayLabel(p.ends_on)) + "</b>. Put both stickers on today: they only help if they're on the bike.</p>" +
+      '<ol class="isteps"><li><b>Clean the spot.</b> Wipe it with rubbing alcohol and let it dry. Stickers don\'t stick to dirt, wax or wet paint. Best between 50°F and 100°F.</li>' +
+      "<li><b>Big sticker: where it's seen.</b> On the top tube or seat tube, on a flat smooth area away from cables. Press hard from the middle out for 30 seconds. It's a warning to thieves and lets anyone scan it.</li>" +
+      "<li><b>Small sticker: hidden.</b> Somewhere a thief won't look: under the seat, inside the battery tray, under the motor cover or under the bottom bracket. If the big sticker is peeled off, this one still proves it's your bike.</li>" +
+      "<li><b>Scan it.</b> Point your phone camera at the big sticker. You should see your bike's page with \"Registered\" and \"Theft Protection\".</li>" +
+      (need.length ? "<li><b>Send us your bike's " + need.join(" and ") + ".</b> Text a photo of the serial number (usually stamped under the bottom bracket, where the pedals meet) " + (phone ? "to <b>" + phone + "</b>" : "to " + shop) + ". It's what police use to match a bike to its owner.</li>" : "") + "</ol>" +
+      '<div class="cert-how"><b>If your bike is stolen:</b> 1) Call the police and get a report number. 2) Call ' + shop + (phone ? " at " + phone : "") + " the same day. We mark it stolen: anyone who scans its sticker sees a REPORTED STOLEN warning, and every eRideID shop is alerted if it comes in.</div>" +
+      '<p class="cert-fine">Keep the wallet card with you and the certificate with your receipt. This is a bike registration and theft-reporting service, not insurance. It does not pay for or guarantee recovery of a stolen bike. Your name and phone number are never shown to people who scan the sticker.</p></div>';
   }
   function theftCard(b) {
     var th = theftOf(b.id), tips = (S.tips || []).filter(function (t) { return t.bike_id === b.id; });
@@ -14261,6 +14284,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         case "label": body = vLabel(r.id, r.q || {}); break;
         case "certificate": body = vCertificate(r.id); break;
         case "card": body = vWalletCard(r.id); break;
+        case "install": body = vInstallSheet(r.id); break;
         case "inventory": body = vInventory(r.q); break;
         case "item":
           setMain(r.name, '<div class="loading">Loading…</div>');
@@ -14633,7 +14657,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         var price = Number(String(val(f, "price")).replace(/[$,\s]/g, "")), months = parseInt(val(f, "months"), 10);
         if (!isFinite(price) || price < 0) throw new Error("Enter a price, like 29.95.");
         if (!(months >= 1 && months <= 120)) throw new Error("Enter a term between 1 and 120 months.");
-        var pid = await rpc("sell_protection", { p_bike: id, p_price: price, p_months: months, p_hidden: !!(f.elements.hidden && f.elements.hidden.checked), p_marks: val(f, "marks") || null, p_start: today() });
+        var pid = await rpc("sell_protection", { p_bike: id, p_price: price, p_months: months, p_hidden: !!(f.elements.hidden && f.elements.hidden.checked), p_marks: val(f, "marks") || null, p_start: today(), p_owner_install: !!(f.elements.kit && f.elements.kit.checked) });
         await reload(); location.hash = "#/certificate/" + pid;
       }, "Plan recorded. Print the certificate for the customer.");
       case "protectiondefaults": return act(async function () {
