@@ -227,7 +227,7 @@
   /* ---------------- shell ---------------- */
   var NAV = [["dashboard", "Dashboard"], ["queue", "Repair queue"], ["customers", "Customers"], ["bikes", "Bikes"], ["inventory", "Inventory"], ["library", "Tech library"], ["settings", "Settings"]];
   function shell(active, body) {
-    var section = { ticket: "queue", customer: "customers", bike: "bikes", item: "inventory", newticket: "queue", label: "bikes", certificate: "bikes" }[active] || active;
+    var section = { ticket: "queue", customer: "customers", bike: "bikes", item: "inventory", newticket: "queue", label: "bikes", certificate: "bikes", card: "bikes" }[active] || active;
     var r = route();
     var searchVal = r.name === "queue" ? (r.q.q || "") : "";
     return '<div class="app"><aside class="side"><a class="brand" href="#/dashboard"><span class="dot">e</span><span><b>eRideID</b><small>SHOP</small></span></a>' +
@@ -703,7 +703,7 @@
     };
     if (cur) {
       var left = daysUntil(cur.ends_on), canRenew = left <= 60 && !next;
-      return '<div class="card protect on"><div class="row"><h2>🛡 Theft Protection: active</h2><span><a class="btn ghost small" href="#/certificate/' + cur.id + '">Print certificate</a></span></div>' +
+      return '<div class="card protect on"><div class="row"><h2>🛡 Theft Protection: active</h2><span><a class="btn ghost small" href="#/certificate/' + cur.id + '">Print certificate</a><a class="btn ghost small" href="#/card/' + cur.id + '">Print wallet card</a></span></div>' +
         "<p>Protected until <b>" + esc(dayLabel(cur.ends_on)) + "</b>" + (left <= 60 ? ' <span class="pill warn">' + left + " days left</span>" : "") + " · certificate <b class=\"mono\">" + esc(cur.certificate_no) + "</b> · " + esc(money(cur.price)) + " for " + cur.months + " months" +
         (cur.hidden_sticker ? " · hidden sticker installed" : "") + "</p>" + (cur.marks ? '<p class="small">Marks: ' + esc(cur.marks) + "</p>" : "") +
         (next ? '<p class="small">Renewed: next term ' + esc(dayLabel(next.starts_on)) + " – " + esc(dayLabel(next.ends_on)) + ".</p>" : "") +
@@ -722,7 +722,7 @@
     var url = PASSPORT_URL + encodeURIComponent(b.passport_code), svg = "";
     if (window.qrcode) { var qr = window.qrcode(0, "M"); qr.addData(url); qr.make(); svg = qr.createSvgTag({ cellSize: 4, margin: 1, scalable: true }); }
     var row = function (k, v) { return v ? "<tr><th>" + k + "</th><td>" + v + "</td></tr>" : ""; };
-    return '<div class="row no-print" style="margin-bottom:12px"><h1>Certificate</h1><span><button class="btn lime" data-action="print">Print</button><a class="btn ghost" href="#/bike/' + b.id + '">Back to bike</a></span></div>' +
+    return '<div class="row no-print" style="margin-bottom:12px"><h1>Certificate</h1><span><button class="btn lime" data-action="print">Print</button><a class="btn ghost" href="#/card/' + p.id + '">Wallet card</a><a class="btn ghost" href="#/bike/' + b.id + '">Back to bike</a></span></div>' +
       '<div class="cert"><div class="cert-head"><div><div class="cert-shop">' + esc(S.shop.name) + "</div>" + (S.shop.contact_phone ? '<div class="small">' + esc(S.shop.contact_phone) + "</div>" : "") +
       '</div><div class="cert-title">Theft Protection<br><span>Certificate ' + esc(p.certificate_no) + "</span></div></div>" +
       '<div class="cert-body"><table class="cert-t">' + row("Owner", esc(c.name || "")) + row("Bike", esc([b.brand, b.model].filter(Boolean).join(" ") || bikeName(b)) + (b.model_year ? " (" + esc(b.model_year) + ")" : "")) +
@@ -733,6 +733,28 @@
       '<div class="cert-how"><b>If your bike is stolen:</b> 1) Call the police and get a report number. 2) Call ' + esc(S.shop.name) + (S.shop.contact_phone ? " at " + esc(S.shop.contact_phone) : "") +
       " the same day. We'll mark it stolen: anyone who scans its sticker will see a REPORTED STOLEN warning, and every eRideID shop is alerted if it comes in. Keep this certificate with your receipt.</div>" +
       '<p class="cert-fine">This is a bike registration and theft-reporting service, not insurance. It does not pay for or guarantee recovery of a stolen bike. Your name and phone number are never shown to people who scan the sticker.</p></div>';
+  }
+  // Wallet card: front + back side by side; print on card stock, cut out, fold on the middle line.
+  function vWalletCard(id) {
+    var p = (S.plans || []).filter(function (x) { return x.id === id; })[0]; if (!p) return notFound();
+    var b = bikeById(p.bike_id); if (!b) return notFound();
+    var c = byId(S.customers, b.customer_id) || {};
+    var url = PASSPORT_URL + encodeURIComponent(b.passport_code), svg = "";
+    if (window.qrcode) { var qr = window.qrcode(0, "M"); qr.addData(url); qr.make(); svg = qr.createSvgTag({ cellSize: 4, margin: 1, scalable: true }); }
+    var bike = [b.brand, b.model].filter(Boolean).join(" ") || bikeName(b);
+    var line = function (k, v) { return v ? '<div class="wc-l"><span>' + k + "</span><b>" + v + "</b></div>" : ""; };
+    var phone = S.shop.contact_phone ? esc(S.shop.contact_phone) : "";
+    var front = '<div class="wc wc-front"><div class="wc-band"><span class="wc-logo">eRideID</span><span class="wc-tag">THEFT PROTECTION</span></div>' +
+      '<div class="wc-in">' + line("Owner", esc(c.name || "")) + line("Bike", esc(bike) + (b.color ? " · " + esc(b.color) : "")) +
+      line("Serial", '<span class="mono">' + esc(b.serial_number || "—") + "</span>") +
+      '<div class="wc-until">Protected until <b>' + esc(dayLabel(p.ends_on)) + "</b></div>" +
+      '<div class="wc-foot"><span>' + esc(S.shop.name) + (phone ? " · " + phone : "") + '</span><span class="mono">' + esc(p.certificate_no) + "</span></div></div></div>";
+    var back = '<div class="wc wc-back"><div class="wc-qr">' + (svg || "") + '<div class="mono wc-code">' + esc(b.passport_code) + "</div></div>" +
+      '<div class="wc-help"><b>If your bike is stolen</b><ol><li>Call the police. Get a report number.</li><li>Call ' + esc(S.shop.name) + (phone ? " <b>" + phone + "</b>" : "") + " the same day.</li></ol>" +
+      "<p>We mark it stolen: anyone who scans its sticker sees a warning.</p><p class=\"wc-fine\">Registration and theft-reporting service, not insurance.</p></div></div>";
+    return '<div class="row no-print" style="margin-bottom:12px"><h1>Wallet card</h1><span><button class="btn lime" data-action="print">Print</button><a class="btn ghost" href="#/certificate/' + p.id + '">Certificate</a><a class="btn ghost" href="#/bike/' + b.id + '">Back to bike</a></span></div>' +
+      '<p class="no-print muted small">Print on card stock at 100% size (turn off "fit to page"). Cut around the outside, fold on the dotted line, and glue or laminate. Fits a wallet like a credit card. Or print the front and back on a 4″ × 2″ polyester label and stick it on a blank plastic card.</p>' +
+      '<div class="wc-sheet">' + front + '<div class="wc-fold"></div>' + back + "</div>";
   }
   function theftCard(b) {
     var th = theftOf(b.id), tips = (S.tips || []).filter(function (t) { return t.bike_id === b.id; });
@@ -1015,6 +1037,7 @@
         case "bike": body = vBike(r.id); break;
         case "label": body = vLabel(r.id, r.q || {}); break;
         case "certificate": body = vCertificate(r.id); break;
+        case "card": body = vWalletCard(r.id); break;
         case "inventory": body = vInventory(r.q); break;
         case "item":
           setMain(r.name, '<div class="loading">Loading…</div>');
