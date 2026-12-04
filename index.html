@@ -41,9 +41,10 @@ h1,h2,h3{font-family:var(--f-head);letter-spacing:-.02em;line-height:1.1;margin:
 .logo b{font-family:var(--f-head);font-size:21px;letter-spacing:-.02em}
 .logo b span{color:var(--teal-dk)}
 .nav{display:none;gap:26px;font-size:15px;font-weight:500}
-.nav a{color:var(--ink2);text-decoration:none}.nav a:hover{color:var(--ink)}
+.nav a{color:var(--ink2);text-decoration:none;white-space:nowrap}.nav a:hover{color:var(--ink)}
 @media(min-width:900px){.nav{display:flex}}
-.hdr .btn{padding:9px 15px;font-size:14.5px}
+.hdr .btn{padding:9px 15px;font-size:14.5px;white-space:nowrap}
+@media(max-width:520px){.hdr .btn.ghost{display:none}.hdr .btn{padding:8px 12px;font-size:14px}}
 
 /* hero */
 .hero{padding:clamp(46px,8vw,96px) 0 clamp(40px,6vw,72px);background:linear-gradient(180deg,#F2FBFA 0%,#fff 70%)}
@@ -182,7 +183,7 @@ footer .links{display:flex;gap:20px;flex-wrap:wrap}
   <div class="wrap bar">
     <a class="logo" href="./" aria-label="eRideID home"><img src="favicon.svg" alt=""><b>eRide<span>ID</span></b></a>
     <nav class="nav" aria-label="Main">
-      <a href="#tour">Tour</a><a href="#features">Features</a><a href="#theft">Theft protection</a><a href="protect/">Riders</a><a href="#how">How it works</a><a href="#pricing">Pricing</a><a href="#security">Your data</a><a href="#faq">FAQ</a>
+      <a href="#features">Features</a><a href="#theft">Theft protection</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a><a href="protect/">For riders</a>
     </nav>
     <a class="btn ghost" href="app/">Staff sign in</a>
     <a class="btn primary" href="app/">Start free trial</a>
