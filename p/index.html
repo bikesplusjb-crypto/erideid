@@ -56,7 +56,8 @@ a{color:#0E7C70}
       (b.color ? "<div>Colour</div><div>" + esc(b.color) + "</div>" : "") +
       "<div>Type</div><div>" + esc(KIND[b.vehicle_type] || "E-bike") + "</div>" +
       '<div>Passport</div><div class="code">' + esc(b.code) + "</div>" +
-      "<div>Registered by</div><div>" + esc(b.shop) + (b.shop_phone ? " · " + tel(b.shop_phone) : "") + "</div></div>";
+      "<div>Registered by</div><div>" + esc(b.shop) + (b.shop_phone ? " · " + tel(b.shop_phone) : "") + "</div>" +
+      (b.protected_until ? "<div>Protection</div><div><b>🛡 Theft Protection</b> until " + esc(day(b.protected_until + "T12:00:00")) + "</div>" : "") + "</div>";
   }
   function tipForm(b) {
     var stolen = b.status === "stolen";

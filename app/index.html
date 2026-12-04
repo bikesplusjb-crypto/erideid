@@ -111,6 +111,20 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .label .lbrand{font-weight:800;font-size:12px;letter-spacing:.08em;margin-bottom:4px;color:#0B1B2B}
 .label.mini{width:1in;padding:4px}.label.mini .qr{width:.8in;margin:0 auto}.label.mini .code{font-size:7px;letter-spacing:0}
 .pill.stolen{background:#B91C1C;color:#fff;font-weight:700}
+.pill.protected{background:#E6F7F4;color:#0E7C70;border:1px solid #9FE3D9;font-weight:700}
+.pill.warn{background:#FFF4DE;color:#8A5A00}
+.banner.warn{background:#FFF4DE;border:1px solid #F1C47A;color:#5C3D00}
+.card.protect.on{border:2px solid #2CC9B9}
+.cert{max-width:7.5in;margin:0 auto;background:#fff;border:2px solid #0B1B2B;border-radius:12px;padding:28px;color:#0B1B2B}
+.cert-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:2px solid #0B1B2B;padding-bottom:14px;margin-bottom:16px}
+.cert-shop{font-size:24px;font-weight:800}
+.cert-title{text-align:right;font-size:22px;font-weight:800;line-height:1.2}.cert-title span{font-size:13px;font-weight:600;font-family:ui-monospace,Menlo,monospace}
+.cert-body{display:flex;gap:20px;align-items:flex-start}
+.cert-t{flex:1;border-collapse:collapse}.cert-t th{text-align:left;padding:6px 12px 6px 0;width:42%;color:#5B6776;font-weight:600;vertical-align:top}.cert-t td{padding:6px 0;font-weight:600}
+.cert-qr{width:1.5in;text-align:center;flex:none}
+.cert-how{margin-top:18px;padding:12px 14px;background:#F2FBF9;border-radius:8px;font-size:14px}
+.cert-fine{margin-top:12px;font-size:11px;color:#5B6776}
+@media print{.cert{border:2px solid #0B1B2B;box-shadow:none}.cert-how{background:#fff;border:1px solid #9FE3D9}}
 .card.theft.on{border:2px solid #B91C1C;background:#FFF5F5}.card.theft summary{cursor:pointer;min-height:32px}
 
 .activity li.unread{border-left:4px solid #B91C1C;padding-left:8px}
@@ -13240,7 +13254,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
      Crashes and unexpected save failures are sent to client_errors so the software
      owner sees them on the Admin page. Never sends form contents or customer data:
      only the error message, the page (#/route, no query) and the browser. */
-  var APP_VERSION = "e7af2b8c", reported = 0, lastReport = "";
+  var APP_VERSION = "fce8b9c2", reported = 0, lastReport = "";
   function reportError(kind, err) {
     try {
       if (!sb || !S.user || reported >= 10) return;
@@ -13303,6 +13317,14 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   function bikeName(b) { if (!b) return "—"; return b.name || [b.brand, b.model].filter(Boolean).join(" ") || "Bike"; }
   function bikeById(id) { return byId(S.bikes, id); }
   function theftOf(bikeId) { return (S.thefts || []).filter(function (x) { return x.bike_id === bikeId; })[0] || null; }
+  // ---- Theft Protection plans ----
+  function today() { var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function dayLabel(iso) { if (!iso) return ""; var d = new Date(iso + "T12:00:00"); return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); }
+  function daysUntil(iso) { return Math.round((new Date(iso + "T12:00:00") - new Date(today() + "T12:00:00")) / 86400000); }
+  function plansOf(bikeId) { return (S.plans || []).filter(function (p) { return p.bike_id === bikeId; }); }
+  function activePlan(bikeId) { var t = today(); return plansOf(bikeId).filter(function (p) { return p.starts_on <= t && p.ends_on >= t; })[0] || null; }
+  function protectedPill(b) { return b && activePlan(b.id) ? ' <span class="pill protected" title="Theft Protection active">🛡 Protected</span>' : ""; }
+  function money(n) { return "$" + Number(n || 0).toFixed(2); }
   function stolenPill(b) { return b && theftOf(b.id) ? ' <span class="pill stolen">STOLEN</span>' : ""; }
   var PASSPORT_URL = "https://erideid.com/p/?c=";
   function statusPill(s) { return '<span class="pill s-' + esc(s) + '">' + esc(L.statusLabel(s)) + "</span>"; }
@@ -13373,6 +13395,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         run(sb.from("bike_tips").select("*").eq("shop_id", S.shop.id).order("created_at", { ascending: false }).limit(200))]);
       S.thefts = tr[0]; S.tips = tr[1];
     } catch (e) { S.thefts = S.thefts || []; S.tips = S.tips || []; }
+    try {
+      S.plans = (await run(sb.from("bike_protection_plans").select("*").eq("shop_id", S.shop.id).is("cancelled_at", null).order("ends_on", { ascending: false })))
+        .map(function (p) { p.starts_on = String(p.starts_on).slice(0, 10); p.ends_on = String(p.ends_on).slice(0, 10); return p; });
+    }
+    catch (e) { S.plans = S.plans || []; }
     try { var b = await rpc("shop_billing", { p_shop: S.shop.id }); S.billing = (b && b[0]) || null; } catch (e) { S.billing = null; }
     if (lastFull === 0 || Date.now() - lastFull < 5000) { try { S.isAdmin = !!(await rpc("is_platform_admin")); } catch (e) { S.isAdmin = false; } }
     S.loaded = true;
@@ -13411,7 +13438,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   /* ---------------- shell ---------------- */
   var NAV = [["dashboard", "Dashboard"], ["queue", "Repair queue"], ["customers", "Customers"], ["bikes", "Bikes"], ["inventory", "Inventory"], ["library", "Tech library"], ["settings", "Settings"]];
   function shell(active, body) {
-    var section = { ticket: "queue", customer: "customers", bike: "bikes", item: "inventory", newticket: "queue", label: "bikes" }[active] || active;
+    var section = { ticket: "queue", customer: "customers", bike: "bikes", item: "inventory", newticket: "queue", label: "bikes", certificate: "bikes" }[active] || active;
     var r = route();
     var searchVal = r.name === "queue" ? (r.q.q || "") : "";
     return '<div class="app"><aside class="side"><a class="brand" href="#/dashboard"><span class="dot">e</span><span><b>eRideID</b><small>SHOP</small></span></a>' +
@@ -13459,7 +13486,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var low = S.items.filter(L.isLowStock);
     var recent = S.tickets.slice().sort(function (a, b) { return a.updated_at < b.updated_at ? 1 : -1; }).slice(0, 8);
     return '<div class="row" style="margin-bottom:12px"><h1>Dashboard</h1><span><button class="btn" type="button" data-action="camera">📷 Scan a bike</button><a class="btn lime" href="#/newticket">+ New ticket</a></span></div>' +
-      theftAlerts() +
+      theftAlerts() + protectionDash() +
       '<div class="stats"><a class="stat" href="#/queue"><span class="muted small">Open tickets</span><b>' + open.length + "</b></a>" +
       '<a class="stat' + (safety ? " alert" : "") + '" href="#/queue?safety=1"><span class="muted small">Safety flagged</span><b>' + safety + "</b></a>" +
       L.OPEN.map(function (s) { return '<a class="stat" href="#/queue?status=' + s + '"><span class="muted small">' + esc(L.statusLabel(s)) + "</span><b>" + (counts[s] || 0) + "</b></a>"; }).join("") + "</div>" +
@@ -13473,6 +13500,22 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         return '<tr class="click" data-href="#/item/' + i.id + '"><td>' + esc(i.name) + '</td><td class="num low">' + qty(i.qty_on_hand) + '</td><td class="num">' + qty(i.low_stock_threshold) + "</td></tr>";
       }).join("") + "</table>" : '<div class="empty">Nothing is low.</div>') + '</div><div class="card"><h2>Updated</h2><p class="muted small">This page refreshes itself every 30 seconds and when you come back to it, so changes made on another phone or computer show up here. Last refreshed ' +
       new Date().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", second: "2-digit" }) + '.</p><button class="btn ghost small" data-action="refreshnow">Refresh now</button></div></div>';
+  }
+  function protectionDash() {
+    var t = today(), act = (S.plans || []).filter(function (p) { return p.starts_on <= t && p.ends_on >= t; });
+    if (!act.length) return "";
+    var soon = act.filter(function (p) { var d = daysUntil(p.ends_on); return d <= 45 && !(S.plans || []).some(function (q) { return q.bike_id === p.bike_id && q.starts_on > t; }); })
+      .sort(function (a, b) { return a.ends_on < b.ends_on ? -1 : 1; });
+    var yr = new Date().getFullYear() + "", sold = (S.plans || []).filter(function (p) { return (p.created_at || "").slice(0, 4) === yr; });
+    var rev = sold.reduce(function (n, p) { return n + Number(p.price || 0); }, 0);
+    return '<div class="card protect"><h2>🛡 Theft Protection</h2><p class="small">' + act.length + " bike" + (act.length === 1 ? "" : "s") + " protected · " + sold.length + " plan" + (sold.length === 1 ? "" : "s") + " sold this year (" + esc(money(rev)) + ")</p>" +
+      (soon.length ? "<h3>Renewals due in the next 45 days</h3><ul class=\"activity\">" + soon.map(function (p) {
+        var b = bikeById(p.bike_id), c = b ? byId(S.customers, b.customer_id) : null;
+        var msg = "Hi " + ((c && c.name) || "").split(" ")[0] + ", your Theft Protection for your " + bikeName(b) + " at " + S.shop.name + " ends on " + dayLabel(p.ends_on) + ". Stop by to renew and we'll check the stickers.";
+        return "<li><a href=\"#/bike/" + p.bike_id + "\">" + esc(bikeName(b)) + "</a> · " + esc((c && c.name) || "") + " · ends " + esc(dayLabel(p.ends_on)) +
+          (c && c.phone ? ' · <a href="tel:' + esc(String(c.phone).replace(/[^0-9+]/g, "")) + '">Call</a> · <a href="sms:' + esc(String(c.phone).replace(/[^0-9+]/g, "")) + "?&body=" + encodeURIComponent(msg) + '">Text</a>' : "") +
+          (c && c.email ? ' · <a href="mailto:' + esc(c.email) + "?subject=" + encodeURIComponent("Renew your Theft Protection") + "&body=" + encodeURIComponent(msg) + '">Email</a>' : "") + "</li>";
+      }).join("") + "</ul>" : '<p class="small muted">No renewals due in the next 45 days.</p>') + "</div>";
   }
   function theftAlerts() {
     var unread = (S.tips || []).filter(function (t) { return !t.read_at; }), stolen = (S.thefts || []).length;
@@ -13827,7 +13870,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       '<div class="card"><form data-form="bikefilter" class="row" style="justify-content:flex-start"><div style="flex:1 1 260px"><label for="bf">Find</label><input id="bf" name="s" type="search" value="' + esc(q.s || "") + '" placeholder="brand, model, serial, passport, owner"></div>' +
       '<label class="inline"><input type="checkbox" name="archived"' + (q.archived === "1" ? " checked" : "") + "> Show archived</label></form>" +
       (list.length ? "<table><thead><tr><th>Vehicle</th><th>Owner</th><th>Serial</th><th>Passport</th></tr></thead><tbody>" + list.map(function (b) {
-        return '<tr class="click" data-href="#/bike/' + b.id + '"><td><a href="#/bike/' + b.id + '">' + esc(bikeName(b)) + "</a>" + (b.model_year ? " " + esc(b.model_year) : "") + (b.vehicle_type && b.vehicle_type !== "ebike" ? ' <span class="pill">' + esc(vehicleLabel(b)) + "</span>" : "") + (b.archived_at ? ' <span class="pill e-superseded">archived</span>' : "") + stolenPill(b) +
+        return '<tr class="click" data-href="#/bike/' + b.id + '"><td><a href="#/bike/' + b.id + '">' + esc(bikeName(b)) + "</a>" + (b.model_year ? " " + esc(b.model_year) : "") + (b.vehicle_type && b.vehicle_type !== "ebike" ? ' <span class="pill">' + esc(vehicleLabel(b)) + "</span>" : "") + (b.archived_at ? ' <span class="pill e-superseded">archived</span>' : "") + stolenPill(b) + protectedPill(b) +
           "</td><td>" + esc(custName(b.customer_id)) + '</td><td class="mono small">' + esc(b.serial_number || "") + '</td><td class="mono small">' + esc(b.passport_code) + "</td></tr>";
       }).join("") + "</tbody></table>" : '<div class="empty">No bikes' + (term ? " match." : " yet.") + "</div>") + "</div>";
   }
@@ -13835,10 +13878,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   function vBike(id) {
     var b = bikeById(id); if (!b) return notFound();
     var tickets = S.tickets.filter(function (t) { return t.bike_id === id; });
-    return '<div class="row" style="margin-bottom:12px"><h1>' + esc(bikeName(b)) + (b.archived_at ? ' <span class="pill e-superseded">archived</span>' : "") + stolenPill(b) + '</h1><span><a class="btn ghost" href="#/label/' + id + '">Print QR label</a><a class="btn lime" href="#/newticket?bike=' + id + '">+ New ticket</a></span></div>' +
+    return '<div class="row" style="margin-bottom:12px"><h1>' + esc(bikeName(b)) + (b.archived_at ? ' <span class="pill e-superseded">archived</span>' : "") + stolenPill(b) + protectedPill(b) + '</h1><span><a class="btn ghost" href="#/label/' + id + '">Print QR label</a><a class="btn lime" href="#/newticket?bike=' + id + '">+ New ticket</a></span></div>' +
       '<div class="card"><form data-form="editbike" data-id="' + id + '">' + bikeFields(b) + '<label>Notes</label><textarea name="notes" maxlength="2000">' + esc(b.notes || "") + "</textarea>" +
       '<button class="btn" type="submit">Save</button> <button class="btn ghost" type="button" data-action="archive" data-table="bikes" data-id="' + id + '" data-on="' + (b.archived_at ? "0" : "1") + '">' + (b.archived_at ? "Restore" : "Archive") + "</button></form></div>" +
-      theftCard(b) +
+      protectionCard(b) + theftCard(b) +
       '<div class="card"><h2>Tech help</h2><p class="small muted">' + esc(vehicleLabel(b)) + (b.drive_system ? " · " + esc(driveName(b.drive_system)) + " motor system" : " · set the motor system above to filter error codes") + "</p>" + techLinks(b, null) + "</div>" +
       '<div class="card"><h2>Service history</h2>' + ticketTable(tickets) + "</div>";
   }
@@ -13852,6 +13895,55 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         (t.contact ? '<br><span class="small">Contact: ' + esc(t.contact) + "</span>" : "") +
         (t.lat != null && t.lng != null ? '<br><a class="small" target="_blank" rel="noopener" href="https://maps.google.com/?q=' + encodeURIComponent(t.lat + "," + t.lng) + '">📍 Open location in Maps</a>' : "") + "</li>";
     }).join("") + "</ul>";
+  }
+  function protectionCard(b) {
+    var cur = activePlan(b.id), all = plansOf(b.id), t = today(), owner = S.role === "owner";
+    var next = all.filter(function (p) { return p.starts_on > t; })[0] || null;
+    var last = all.filter(function (p) { return p.ends_on < t; })[0] || null;
+    var sellForm = function (label) {
+      var warn = [];
+      if (!b.serial_number) warn.push("serial number"); if (!b.color) warn.push("colour");
+      return '<form data-form="sellprotection" data-id="' + b.id + '">' +
+        (warn.length ? '<p class="banner warn small">Add the bike\'s ' + warn.join(" and ") + ' above first: that\'s what police and other shops use to recognise it.</p>' : "") +
+        '<div class="grid3"><div><label>Price</label><input name="price" inputmode="decimal" value="' + esc(Number(S.shop.protection_price || 29.95).toFixed(2)) + '"></div>' +
+        '<div><label>Term (months)</label><input name="months" inputmode="numeric" value="' + esc(S.shop.protection_months || 24) + '"></div>' +
+        '<div><label>&nbsp;</label><label class="inline"><input type="checkbox" name="hidden" checked> Hidden backup sticker installed</label></div></div>' +
+        '<label>Distinguishing marks (scratches, stickers, accessories)</label><input name="marks" maxlength="1000" placeholder="e.g. Rear rack, scratch on left chainstay">' +
+        '<p class="small muted">Take payment in your register (Square etc.) as usual. This records the plan and prints the customer\'s certificate.</p>' +
+        '<button class="btn lime" type="submit">' + label + "</button></form>";
+    };
+    if (cur) {
+      var left = daysUntil(cur.ends_on), canRenew = left <= 60 && !next;
+      return '<div class="card protect on"><div class="row"><h2>🛡 Theft Protection: active</h2><span><a class="btn ghost small" href="#/certificate/' + cur.id + '">Print certificate</a></span></div>' +
+        "<p>Protected until <b>" + esc(dayLabel(cur.ends_on)) + "</b>" + (left <= 60 ? ' <span class="pill warn">' + left + " days left</span>" : "") + " · certificate <b class=\"mono\">" + esc(cur.certificate_no) + "</b> · " + esc(money(cur.price)) + " for " + cur.months + " months" +
+        (cur.hidden_sticker ? " · hidden sticker installed" : "") + "</p>" + (cur.marks ? '<p class="small">Marks: ' + esc(cur.marks) + "</p>" : "") +
+        (next ? '<p class="small">Renewed: next term ' + esc(dayLabel(next.starts_on)) + " – " + esc(dayLabel(next.ends_on)) + ".</p>" : "") +
+        '<p class="small muted">If the owner reports it stolen, use <b>Report stolen</b> below the same day. Help them file a police report with the serial number and this certificate.</p>' +
+        (canRenew ? "<details><summary><b>Renew</b> (starts when this term ends)</summary>" + sellForm("Renew plan") + "</details>" : "") +
+        (owner ? '<button class="btn ghost small" data-action="cancelplan" data-id="' + (next || cur).id + '">Cancel ' + (next ? "renewal" : "plan") + "</button>" : "") + "</div>";
+    }
+    return '<div class="card protect"><details' + (last ? " open" : "") + "><summary><b>🛡 Theft Protection</b> <span class=\"small muted\">· " + (last ? "expired " + esc(dayLabel(last.ends_on)) + " — renew" : "sell a plan to the owner") + "</span></summary>" +
+      '<p class="small">You install a tamper-evident sticker and a hidden backup sticker, record the bike, and report it stolen the same day if it\'s taken. It\'s a service, not insurance: don\'t promise the bike will be recovered.</p>' +
+      sellForm(last ? "Renew plan" : "Sell plan") + "</details></div>";
+  }
+  function vCertificate(id) {
+    var p = (S.plans || []).filter(function (x) { return x.id === id; })[0]; if (!p) return notFound();
+    var b = bikeById(p.bike_id); if (!b) return notFound();
+    var c = byId(S.customers, b.customer_id) || {};
+    var url = PASSPORT_URL + encodeURIComponent(b.passport_code), svg = "";
+    if (window.qrcode) { var qr = window.qrcode(0, "M"); qr.addData(url); qr.make(); svg = qr.createSvgTag({ cellSize: 4, margin: 1, scalable: true }); }
+    var row = function (k, v) { return v ? "<tr><th>" + k + "</th><td>" + v + "</td></tr>" : ""; };
+    return '<div class="row no-print" style="margin-bottom:12px"><h1>Certificate</h1><span><button class="btn lime" data-action="print">Print</button><a class="btn ghost" href="#/bike/' + b.id + '">Back to bike</a></span></div>' +
+      '<div class="cert"><div class="cert-head"><div><div class="cert-shop">' + esc(S.shop.name) + "</div>" + (S.shop.contact_phone ? '<div class="small">' + esc(S.shop.contact_phone) + "</div>" : "") +
+      '</div><div class="cert-title">Theft Protection<br><span>Certificate ' + esc(p.certificate_no) + "</span></div></div>" +
+      '<div class="cert-body"><table class="cert-t">' + row("Owner", esc(c.name || "")) + row("Bike", esc([b.brand, b.model].filter(Boolean).join(" ") || bikeName(b)) + (b.model_year ? " (" + esc(b.model_year) + ")" : "")) +
+      row("Colour", esc(b.color || "")) + row("Serial number", '<span class="mono">' + esc(b.serial_number || "") + "</span>") +
+      row("eRideID passport", '<span class="mono">' + esc(b.passport_code) + "</span>") + row("Distinguishing marks", esc(p.marks || "")) +
+      row("Protected", esc(dayLabel(p.starts_on)) + " – " + esc(dayLabel(p.ends_on))) + row("Stickers", "Tamper-evident main sticker" + (p.hidden_sticker ? " + hidden backup sticker" : "")) + "</table>" +
+      '<div class="cert-qr">' + svg + '<div class="small">Scan to check this bike</div></div></div>' +
+      '<div class="cert-how"><b>If your bike is stolen:</b> 1) Call the police and get a report number. 2) Call ' + esc(S.shop.name) + (S.shop.contact_phone ? " at " + esc(S.shop.contact_phone) : "") +
+      " the same day. We'll mark it stolen: anyone who scans its sticker will see a REPORTED STOLEN warning, and every eRideID shop is alerted if it comes in. Keep this certificate with your receipt.</div>" +
+      '<p class="cert-fine">This is a bike registration and theft-reporting service, not insurance. It does not pay for or guarantee recovery of a stolen bike. Your name and phone number are never shown to people who scan the sticker.</p></div>';
   }
   function theftCard(b) {
     var th = theftOf(b.id), tips = (S.tips || []).filter(function (t) { return t.bike_id === b.id; });
@@ -14089,6 +14181,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         '<p class="small">Texting: <b>' + (S.notify && S.notify.checked ? (S.notify.sms ? "on" : "not switched on yet") : "checking…") + "</b> · Email: <b>" + (S.notify && S.notify.checked ? (S.notify.email ? "on" : "not switched on yet") : "checking…") + "</b></p>" +
         '<form data-form="shopcontact"><label for="sc-p">Shop phone (added to texts)</label><input id="sc-p" name="phone" type="tel" maxlength="40" value="' + esc(S.shop.contact_phone || "") + '"' + (owner ? "" : " disabled") + ">" +
         '<label for="sc-e">Reply-to email (customer replies go here)</label><input id="sc-e" name="reply" type="email" maxlength="200" value="' + esc(S.shop.reply_email || "") + '"' + (owner ? "" : " disabled") + ">" +
+        (owner ? '<button class="btn" type="submit">Save</button>' : '<p class="small muted">Only the owner can change these.</p>') + "</form></div>" +
+      '<div class="card" id="protection"><h2>🛡 Theft Protection plans</h2><p class="small">Sell owners a plan: you install a tamper-evident sticker and a hidden backup sticker, record the bike, and report it stolen the same day if it\'s taken. Default price and term for new plans:</p>' +
+        '<form data-form="protectiondefaults"><div class="grid2"><div><label for="pd-p">Price ($)</label><input id="pd-p" name="price" inputmode="decimal" value="' + esc(Number(S.shop.protection_price || 29.95).toFixed(2)) + '"' + (owner ? "" : " disabled") + '></div>' +
+        '<div><label for="pd-m">Term (months)</label><input id="pd-m" name="months" inputmode="numeric" value="' + esc(S.shop.protection_months || 24) + '"' + (owner ? "" : " disabled") + "></div></div>" +
         (owner ? '<button class="btn" type="submit">Save</button>' : '<p class="small muted">Only the owner can change these.</p>') + "</form></div></div>" +
       '<div class="grid2"><div class="card"><h2>Export your data</h2><p class="small muted">CSV files open in Excel, Numbers or Google Sheets.</p>' +
       ["customers", "bikes", "tickets", "estimates", "inventory", "movements"].map(function (w) { return '<button class="btn ghost small" data-action="export" data-what="' + w + '">' + w[0].toUpperCase() + w.slice(1) + "</button>"; }).join("") +
@@ -14129,6 +14225,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         case "bikes": body = vBikes(r.q); break;
         case "bike": body = vBike(r.id); break;
         case "label": body = vLabel(r.id, r.q || {}); break;
+        case "certificate": body = vCertificate(r.id); break;
         case "inventory": body = vInventory(r.q); break;
         case "item":
           setMain(r.name, '<div class="loading">Loading…</div>');
@@ -14367,6 +14464,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       case "camera": return openCamera();
       case "closecam": return closeCamera();
       case "print": return window.print();
+      case "cancelplan": return act(async function () {
+        if (!confirm("Cancel this Theft Protection plan? Refund the customer in your register if needed.")) return;
+        await rpc("cancel_protection", { p_plan: a.getAttribute("data-id") }); await reload(); await render();
+      }, "Plan cancelled.");
       case "status": return act(async function () {
         var to = a.getAttribute("data-status"), note = (document.getElementById("st-note") || {}).value || null;
         if (to === "cancelled" && !confirm("Cancel ticket #" + T.ticket.ticket_number + "?")) return;
@@ -14493,6 +14594,18 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         await rpc("report_stolen", { p_bike: id, p_police: val(f, "police") || null, p_note: val(f, "note") || null });
         await reload(); await render();
       }, "Reported stolen. The sticker now shows a STOLEN warning.");
+      case "sellprotection": return act(async function () {
+        var price = Number(String(val(f, "price")).replace(/[$,\s]/g, "")), months = parseInt(val(f, "months"), 10);
+        if (!isFinite(price) || price < 0) throw new Error("Enter a price, like 29.95.");
+        if (!(months >= 1 && months <= 120)) throw new Error("Enter a term between 1 and 120 months.");
+        var pid = await rpc("sell_protection", { p_bike: id, p_price: price, p_months: months, p_hidden: !!(f.elements.hidden && f.elements.hidden.checked), p_marks: val(f, "marks") || null, p_start: today() });
+        await reload(); location.hash = "#/certificate/" + pid;
+      }, "Plan recorded. Print the certificate for the customer.");
+      case "protectiondefaults": return act(async function () {
+        var price = Number(String(val(f, "price")).replace(/[$,\s]/g, "")), months = parseInt(val(f, "months"), 10);
+        await rpc("set_protection_defaults", { p_shop: S.shop.id, p_price: price, p_months: months });
+        await reload(true); await render();
+      }, "Saved.");
       case "recovered": return act(async function () {
         await rpc("mark_recovered", { p_bike: id, p_note: val(f, "note") || null }); await reload(); await render();
       }, "Marked recovered.");
