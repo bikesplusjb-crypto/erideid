@@ -285,7 +285,10 @@
       '<div class="stats"><a class="stat" href="#/customers"><span class="muted small">Customers</span><b>' + S.customers.filter(function (c) { return !c.archived_at; }).length + '</b></a>' +
       '<a class="stat" href="#/bikes"><span class="muted small">Bikes</span><b>' + S.bikes.filter(function (x) { return !x.archived_at; }).length + '</b></a>' +
       '<a class="stat" href="#/inventory"><span class="muted small">Stock items</span><b>' + S.items.filter(function (x) { return !x.archived_at; }).length + '</b></a>' +
-      '<a class="stat" href="#/queue?status=completed"><span class="muted small">Completed tickets</span><b>' + S.tickets.filter(function (t) { return t.status === "completed"; }).length + "</b></a></div>" +
+      '<a class="stat" href="#/queue?status=completed"><span class="muted small">Completed tickets</span><b>' + S.tickets.filter(function (t) { return t.status === "completed"; }).length + "</b></a>" +
+      (function () { var n = newKitCount(), t = today(), prot = (S.plans || []).filter(function (p) { return p.starts_on <= t && p.ends_on >= t; }).length;
+        return '<a class="stat' + (n ? " alert" : "") + '" href="#/kitorders"><span class="muted small">📦 New kit orders</span><b>' + n + "</b></a>" +
+          '<a class="stat" href="#/bikes"><span class="muted small">🛡 Protected bikes</span><b>' + prot + "</b></a>"; })() + "</div>" +
       '<div class="grid2"><div class="card"><h2>Recently updated tickets</h2>' + ticketTable(recent) + '</div><div class="card"><h2>Recently added</h2>' + recentAdded() + "</div></div>" +
       '<div class="grid2"><div class="card"><h2>Low stock</h2>' +
       (low.length ? "<table><tr><th>Item</th><th class=num>On hand</th><th class=num>Reorder at</th></tr>" + low.map(function (i) {
