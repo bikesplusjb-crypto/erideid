@@ -42,8 +42,9 @@ function buildPassport() { return buildPublic("p"); }
 function buildCheck() { return buildPublic("check"); }
 function buildKit() { return buildPublic("kit"); }
 function buildProtect() { return buildPublic("protect"); }
+function buildRegister() { return buildPublic("register"); }
 
-module.exports = { build, version, buildApprove, buildPassport, buildCheck, buildKit, buildProtect };
+module.exports = { build, version, buildApprove, buildPassport, buildCheck, buildKit, buildProtect, buildRegister };
 if (require.main === module) {
   fs.writeFileSync(path.join(APP, "index.html"), build());
   fs.writeFileSync(path.join(__dirname, "..", "approve", "index.html"), buildApprove());
@@ -51,5 +52,6 @@ if (require.main === module) {
   fs.writeFileSync(path.join(__dirname, "..", "check", "index.html"), buildCheck());
   fs.writeFileSync(path.join(__dirname, "..", "kit", "index.html"), buildKit());
   fs.writeFileSync(path.join(__dirname, "..", "protect", "index.html"), buildProtect());
+  fs.writeFileSync(path.join(__dirname, "..", "register", "index.html"), buildRegister());
   console.log("app/index.html built (" + Math.round(fs.statSync(path.join(APP, "index.html")).size / 1024) + " KB)");
 }

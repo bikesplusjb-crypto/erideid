@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<!-- Built by tools/build-app.js from register/index.src.html -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Register your Theft Protection kit · eRideID</title>
+<meta name="description" content="Protect your bike or e-bike with a Theft Protection kit from a local bike shop: QR stickers, wallet card and stolen-bike reporting. Powered by eRideID.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Bike Theft Protection Kit">
+<meta property="og:description" content="QR stickers, a wallet card and same-day stolen-bike reporting from your local bike shop.">
+<meta property="og:image" content="https://erideid.com/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+*{box-sizing:border-box}
+:root{--ink:#0B1B2B;--ink2:#2B3A4A;--muted:#5B6776;--line:#E2E7EC;--teal:#2CC9B9;--teal-dk:#0E8A7E;--lime:#C6F432}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;color:var(--ink);background:#F6F8FA;line-height:1.55;font-size:17px}
+header{background:#fff;border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;padding:12px 18px}
+header a.logo{display:flex;align-items:center;gap:8px;font-weight:800;font-size:20px;color:var(--ink);text-decoration:none}
+header a.logo img{width:30px;height:30px}
+.wrap{max-width:720px;margin:0 auto}
+main{padding:28px 18px 50px}
+.shop{font-weight:800;color:var(--teal-dk);text-transform:uppercase;letter-spacing:.08em;font-size:14px;margin:0 0 6px}
+h1{font-size:clamp(30px,6vw,42px);line-height:1.08;margin:0 0 10px;letter-spacing:-.02em}
+.lead{color:var(--ink2);margin:0 0 22px}
+.offers{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:10px}
+.offer{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:6px}
+.offer.best{border:2px solid var(--teal-dk)}
+.offer .tag{align-self:flex-start;background:#E6F7F4;color:var(--teal-dk);font-weight:700;font-size:13px;padding:3px 9px;border-radius:99px}
+.offer h2{margin:0;font-size:20px}
+.offer .price{font-size:38px;font-weight:800;line-height:1.1}
+.offer .sub{font-size:14px;color:var(--muted)}
+.btn{display:block;text-align:center;margin-top:10px;background:var(--ink);color:#fff;font-weight:700;text-decoration:none;padding:13px 16px;border-radius:10px}
+.offer.best .btn{background:var(--teal);color:var(--ink)}
+.note{font-size:15px;color:var(--ink2);margin:6px 0 22px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px}
+.card h2{margin:0 0 8px;font-size:20px}.card ul,.card ol{margin:0;padding-left:20px}.card li{margin-bottom:7px}
+.msg{background:#fff;border:1px solid var(--line);border-radius:14px;padding:24px;text-align:center}
+.fine{font-size:13px;color:var(--muted)}
+footer{text-align:center;font-size:14px;color:var(--muted);padding:0 18px 30px}footer a{color:var(--muted)}
+form.reg .sec{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 18px 8px;margin-bottom:14px}
+form.reg h2{font-size:19px;margin:0 0 4px}form.reg .hint{font-size:14px;color:var(--muted);margin:0 0 10px}
+form.reg label{display:block;font-weight:700;font-size:15px;margin:10px 0 4px}
+form.reg input,form.reg select,form.reg textarea{width:100%;font:inherit;font-size:17px;padding:12px;border:1px solid #9AA1A8;border-radius:10px;background:#fff}
+form.reg textarea{min-height:70px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}@media(max-width:520px){.two{grid-template-columns:1fr}}
+.seg{display:flex;gap:8px;margin:6px 0 10px}.seg label{flex:1;margin:0;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid #9AA1A8;border-radius:10px;padding:12px;font-weight:700;cursor:pointer}
+.seg input{width:auto}.seg label:has(input:checked){border-color:var(--teal-dk);background:#E6F7F4}
+.chk{display:flex!important;gap:10px;align-items:flex-start;font-weight:600!important}.chk input{width:auto;margin-top:4px}
+details.where{font-size:14px;color:var(--ink2);margin:6px 0 4px}details.where summary{color:var(--teal-dk);font-weight:700;cursor:pointer}
+.crashsec{border-color:#F3C2C2!important;background:#FFFAFA!important}.crashsec h2{color:#B91C1C}
+button.go{width:100%;font:inherit;font-weight:800;font-size:18px;border:0;border-radius:12px;padding:16px;background:var(--teal);color:var(--ink);cursor:pointer;margin:6px 0 10px}
+button.go:disabled{opacity:.6}.err{background:#FFF1F1;border:1px solid #F3C2C2;color:#8A1C1C;border-radius:10px;padding:10px 12px;margin:0 0 12px;font-weight:600}
+.done{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px}.done h1{font-size:28px}
+.linkbox{display:flex;gap:8px;margin:10px 0}.linkbox input{flex:1;min-width:0;font:inherit;font-size:15px;padding:10px;border:1px solid #9AA1A8;border-radius:10px}
+.linkbox button,.linkbox a{font:inherit;font-weight:700;border:0;border-radius:10px;padding:0 14px;background:var(--ink);color:#fff;cursor:pointer;text-decoration:none;display:flex;align-items:center}
+.steps2{margin:0;padding-left:20px}.steps2 li{margin-bottom:6px}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a class="logo" href="/"><img src="/favicon.svg" alt="">eRideID</a></div></header>
+<main class="wrap" id="main"><div class="msg">Loading…</div></main>
+<footer><a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a> · People who scan the sticker never see the owner's name, phone or address.</footer>
+<datalist id="brands"><option>Aventon</option><option>Rad Power Bikes</option><option>Super73</option><option>Lectric</option><option>Trek</option><option>Specialized</option><option>Giant</option><option>Cannondale</option><option>Electra</option><option>Ride1Up</option><option>Velotric</option><option>Himiway</option><option>Jetson</option><option>Segway</option><option>Gotrax</option><option>Hover-1</option><option>Pedego</option><option>Tern</option><option>Gazelle</option><option>Juiced</option><option>Ariel Rider</option><option>Heybike</option><option>Jasion</option><option>Engwe</option><option>Ninebot</option><option>Apollo</option><option>Unagi</option><option>Schwinn</option><option>Huffy</option><option>Colnago</option><option>Bianchi</option><option>Cervélo</option><option>Santa Cruz</option></datalist>
+<script>
+(function () {
+  var CFG = {"url":"https://yiodudlwihtaogvfrlvh.supabase.co","key":"sb_publishable_epVX9fJfWW4vfmsOwgpsiw_ghVD9UHo"};
+  var main = document.getElementById("main"), qs = new URLSearchParams(location.search);
+  var slug = (qs.get("s") || "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40), token = (qs.get("t") || "").toLowerCase().replace(/[^0-9a-f]/g, "").slice(0, 24);
+  function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function tel(p) { return p ? '<a href="tel:' + esc(String(p).replace(/[^0-9+]/g, "")) + '">' + esc(p) + "</a>" : ""; }
+  function rpc(name, args) {
+    return fetch(CFG.url + "/rest/v1/rpc/" + name, { method: "POST", headers: { "apikey": CFG.key, "Authorization": "Bearer " + CFG.key, "Content-Type": "application/json" }, body: JSON.stringify(args) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error((j && j.message) || "Something went wrong. Please try again."); return j; }); });
+  }
+  var bikeFields = function () {
+    return '<div class="sec"><h2>The bike</h2><p class="hint">This is what goes on the stickers and the record police use.</p>' +
+      '<label>Type</label><div class="seg"><label><input type="radio" name="vehicle_type" value="ebike" checked> E-bike</label><label><input type="radio" name="vehicle_type" value="escooter"> E-scooter</label><label><input type="radio" name="vehicle_type" value="other"> Other bike</label></div>' +
+      '<div class="two"><div><label for="brand">Brand</label><input id="brand" name="brand" list="brands" maxlength="80" autocomplete="off" placeholder="e.g. Aventon"></div>' +
+      '<div><label for="model">Model</label><input id="model" name="model" maxlength="80" placeholder="e.g. Level.2"></div></div>' +
+      '<label for="color">Colour</label><input id="color" name="color" maxlength="60" placeholder="e.g. Matte black with red">' +
+      '<label for="serial_number">Serial number</label><input id="serial_number" name="serial_number" maxlength="60" autocapitalize="characters" autocomplete="off" placeholder="Stamped on the frame">' +
+      '<details class="where"><summary>Where do I find it?</summary><p>Usually stamped under the bike where the pedals attach (turn the bike over or look underneath). Sometimes on the back of the seat tube, the head tube at the front, or on a sticker on the frame. On e-scooters, look under the deck or on the stem. Can\'t find it? Leave it empty: the shop will help.</p></details></div>';
+  };
+  var crashFields = function () {
+    return '<div class="sec crashsec"><h2>🚑 Crash ID <span style="font-weight:600;font-size:14px;color:var(--muted)">(optional, recommended)</span></h2><p class="hint">If the rider is hurt, whoever scans the bike or helmet sticker sees a button to call this person. Hidden automatically if the bike is ever reported stolen.</p>' +
+      '<div class="two"><div><label for="cn">Emergency contact name</label><input id="cn" name="crash_contact_name" maxlength="80" placeholder="e.g. Maria"></div>' +
+      '<div><label for="cr">Relationship</label><input id="cr" name="crash_contact_relation" maxlength="40" placeholder="e.g. Wife, Dad"></div></div>' +
+      '<label for="cp">Their phone</label><input id="cp" name="crash_contact_phone" type="tel" maxlength="40" autocomplete="off">' +
+      '<label for="cnote">Rider note for first responders</label><input id="cnote" name="crash_note" maxlength="200" placeholder="e.g. Allergic to penicillin (only what you want anyone to see)"></div>';
+  };
+  var riderFields = function (title, hint) {
+    return '<div class="sec"><h2>' + title + '</h2>' + (hint ? '<p class="hint">' + hint + "</p>" : "") +
+      '<label for="rn">Rider\'s name</label><input id="rn" name="rider_name" maxlength="120" autocomplete="name">' +
+      '<div class="two"><div><label for="rp">Rider\'s phone</label><input id="rp" name="rider_phone" type="tel" maxlength="40" autocomplete="tel"></div>' +
+      '<div><label for="re">Rider\'s email</label><input id="re" name="rider_email" type="email" maxlength="200" autocomplete="email"></div></div></div>';
+  };
+  function collect(f) {
+    var o = {}; Array.prototype.forEach.call(f.elements, function (el) {
+      if (!el.name) return;
+      if (el.type === "radio") { if (el.checked) o[el.name] = el.value; return; }
+      if (el.type === "checkbox") { o[el.name] = el.checked; return; }
+      o[el.name] = el.value.trim();
+    }); return o;
+  }
+  function wire(f, onSubmit) {
+    f.addEventListener("submit", function (e) {
+      e.preventDefault(); var btn = f.querySelector("button.go"), err = f.querySelector(".err");
+      err.style.display = "none"; btn.disabled = true; btn.textContent = "Sending…";
+      onSubmit(collect(f)).catch(function (x) { err.textContent = x.message; err.style.display = "block"; err.scrollIntoView({ block: "center" }); btn.disabled = false; btn.textContent = "Send to the shop"; });
+    });
+  }
+  function doneScreen(r, extra) {
+    window.scrollTo(0, 0);
+    main.innerHTML = '<div class="done"><p class="shop">' + esc(r.shop) + '</p><h1>Thanks, you\'re registered ✓</h1>' + (extra || "") +
+      '<h2 style="font-size:18px;margin-top:18px">What happens next</h2><ol class="steps2"><li>' + esc(r.shop) + ' sets up the bike\'s record and prints its stickers, wallet card and certificate.</li><li>Your kit is mailed within 2 business days, with a sheet showing where each sticker goes.</li><li>Put the stickers on, scan the big one with your phone camera, and you\'re protected.</li></ol>' +
+      '<p>Questions or a typo? ' + (r.shop_phone ? "Call or text " + tel(r.shop_phone) + "." : "Contact the shop.") + '</p><p class="fine">If the bike is ever stolen: call the police, then the shop, the same day.</p></div>';
+  }
+  if (token) {
+    rpc("public_kit_rider_get", { p_token: token }).then(function (d) {
+      if (d.status === "unknown") { main.innerHTML = '<div class="msg"><h1>Link not found</h1><p>Check the link you were sent.</p></div>'; return; }
+      if (d.status === "done") { doneScreen(d, "<p>These details were already sent.</p>"); return; }
+      main.innerHTML = '<p class="shop">' + esc(d.shop) + '</p><h1>You\'ve been given bike protection 🎁</h1><p class="lead">' + esc(d.from) + ' bought you a Theft Protection kit. Add your bike\'s details so ' + esc(d.shop) + ' can set it up and mail your stickers.</p>' +
+        '<form class="reg" novalidate><div class="err" style="display:none"></div>' + riderFields("You", "") + bikeFields() + crashFields() + '<button class="go" type="submit">Send to the shop</button></form>';
+      var f = main.querySelector("form"); if (d.rider_name) f.elements.rider_name.value = d.rider_name;
+      wire(f, function (p) { return rpc("public_kit_rider_complete", { p_token: token, p: p }).then(function (r) { doneScreen(r); }); });
+    }).catch(function () { main.innerHTML = '<div class="msg"><h1>Couldn\'t load this page</h1><p>Check your connection and try again.</p></div>'; });
+    return;
+  }
+  if (!slug) { main.innerHTML = '<div class="msg"><h1>Register your kit</h1><p>Use the link from your bike shop.</p></div>'; return; }
+  rpc("public_kit_page", { p_slug: slug }).then(function (d) {
+    if (d.status === "unknown") { main.innerHTML = '<div class="msg"><h1>Page not found</h1><p>Check the link with your bike shop.</p></div>'; return; }
+    if (d.status !== "ok") { main.innerHTML = '<div class="msg"><p class="shop">' + esc(d.shop) + '</p><h1>Registration is closed right now</h1><p>' + (d.shop_phone ? "Call or text " + tel(d.shop_phone) + " with your bike details." : "Contact the shop with your bike details.") + "</p></div>"; return; }
+    main.innerHTML = '<p class="shop">' + esc(d.shop) + '</p><h1>Register your Theft Protection kit</h1><p class="lead">Thanks for your order! Two minutes of details so ' + esc(d.shop) + ' can set up the bike\'s record and print your stickers.</p>' +
+      '<form class="reg" novalidate><div class="err" style="display:none"></div>' +
+      '<div class="sec"><h2>Your order</h2><p class="hint">Use the same name and email as your payment so the shop can match it.</p>' +
+      '<label for="bn">Your name</label><input id="bn" name="buyer_name" maxlength="120" autocomplete="name" required>' +
+      '<div class="two"><div><label for="be">Email</label><input id="be" name="buyer_email" type="email" maxlength="200" autocomplete="email"></div>' +
+      '<div><label for="bp">Phone</label><input id="bp" name="buyer_phone" type="tel" maxlength="40" autocomplete="tel"></div></div>' +
+      '<label>Who rides the bike?</label><div class="seg"><label><input type="radio" name="who" value="me" checked> Me</label><label><input type="radio" name="who" value="gift"> Someone else (gift)</label></div></div>' +
+      '<div id="giftbox" style="display:none">' + riderFields("The rider", "Who's getting the gift?") +
+      '<div class="sec"><label class="chk"><input type="checkbox" name="rider_later"> I don\'t know their bike details. Give me a link to send them so they can fill it in.</label></div></div>' +
+      '<div id="bikebox">' + bikeFields() + crashFields() + '</div>' +
+      '<div class="sec"><label for="nt">Anything else the shop should know? (optional)</label><textarea id="nt" name="note" maxlength="500"></textarea></div>' +
+      '<button class="go" type="submit">Send to the shop</button><p class="fine">Theft Protection is a registration and stolen-bike reporting service, not insurance.</p></form>';
+    var f = main.querySelector("form"), giftbox = document.getElementById("giftbox"), bikebox = document.getElementById("bikebox");
+    function sync() {
+      var gift = f.querySelector("input[name=who]:checked").value === "gift", later = gift && f.elements.rider_later.checked;
+      giftbox.style.display = gift ? "" : "none"; bikebox.style.display = later ? "none" : "";
+    }
+    f.addEventListener("change", sync);
+    wire(f, function (p) {
+      var gift = p.who === "gift", later = gift && p.rider_later;
+      if (!p.buyer_name) return Promise.reject(new Error("Add your name (the name on the order)."));
+      if (!p.buyer_email && !p.buyer_phone) return Promise.reject(new Error("Add your email or phone so the shop can match your order."));
+      if (!later && !p.brand) return Promise.reject(new Error("Add the bike's brand (or tick 'I don't know their bike details' for a gift)."));
+      if (gift && !later && !p.rider_name) return Promise.reject(new Error("Add the rider's name."));
+      if (!gift) { p.rider_name = p.buyer_name; p.rider_email = p.buyer_email; p.rider_phone = p.buyer_phone; }
+      if (later) { ["brand", "model", "color", "serial_number", "crash_contact_name", "crash_contact_relation", "crash_contact_phone", "crash_note"].forEach(function (k) { delete p[k]; }); }
+      p.is_gift = gift; delete p.who; delete p.rider_later;
+      return rpc("public_kit_register", { p_slug: slug, p: p }).then(function (r) {
+        if (r.token) {
+          var link = location.origin + "/register/?t=" + r.token;
+          doneScreen(r, '<p><b>Send this private link to the rider</b> so they can add their bike details:</p><div class="linkbox"><input readonly value="' + esc(link) + '" id="lk"><button type="button" id="cpy">Copy</button>' +
+            '<a href="sms:?&body=' + encodeURIComponent("I got you bike theft protection! Add your bike details here: " + link) + '">Text</a></div><p class="fine">The kit can be mailed to you or to them. It\'s set up as soon as they fill this in.</p>');
+          document.getElementById("cpy").onclick = function () { var i = document.getElementById("lk"); i.select(); try { navigator.clipboard.writeText(i.value); } catch (e) { document.execCommand("copy"); } this.textContent = "Copied ✓"; };
+        } else doneScreen(r);
+      });
+    });
+  }).catch(function () { main.innerHTML = '<div class="msg"><h1>Couldn\'t load this page</h1><p>Check your connection and try again.</p></div>'; });
+})();
+</script>
+</body>
+</html>

@@ -189,6 +189,8 @@
         .map(function (p) { p.starts_on = String(p.starts_on).slice(0, 10); p.ends_on = String(p.ends_on).slice(0, 10); return p; });
     }
     catch (e) { S.plans = S.plans || []; }
+    try { S.kitOrders = await run(sb.from("kit_orders").select("*").eq("shop_id", S.shop.id).order("created_at", { ascending: false }).limit(300)); }
+    catch (e) { S.kitOrders = S.kitOrders || []; }
     try { var b = await rpc("shop_billing", { p_shop: S.shop.id }); S.billing = (b && b[0]) || null; } catch (e) { S.billing = null; }
     if (lastFull === 0 || Date.now() - lastFull < 5000) { try { S.isAdmin = !!(await rpc("is_platform_admin")); } catch (e) { S.isAdmin = false; } }
     S.loaded = true;
@@ -225,13 +227,14 @@
   }
 
   /* ---------------- shell ---------------- */
-  var NAV = [["dashboard", "Dashboard"], ["queue", "Repair queue"], ["customers", "Customers"], ["bikes", "Bikes"], ["inventory", "Inventory"], ["library", "Tech library"], ["settings", "Settings"]];
+  var NAV = [["dashboard", "Dashboard"], ["queue", "Repair queue"], ["customers", "Customers"], ["bikes", "Bikes"], ["kitorders", "Kit orders"], ["inventory", "Inventory"], ["library", "Tech library"], ["settings", "Settings"]];
+  function newKitCount() { return (S.kitOrders || []).filter(function (o) { return o.status === "new"; }).length; }
   function shell(active, body) {
     var section = { ticket: "queue", customer: "customers", bike: "bikes", item: "inventory", newticket: "queue", label: "bikes", certificate: "bikes", card: "bikes", install: "bikes" }[active] || active;
     var r = route();
     var searchVal = r.name === "queue" ? (r.q.q || "") : "";
     return '<div class="app"><aside class="side"><a class="brand" href="#/dashboard"><span class="dot">e</span><span><b>eRideID</b><small>SHOP</small></span></a>' +
-      '<nav aria-label="Main">' + NAV.concat(S.isAdmin ? [["admin", "Admin"]] : []).map(function (n) { return '<a href="#/' + n[0] + '"' + (section === n[0] ? ' aria-current="page"' : "") + ">" + n[1] + "</a>"; }).join("") + "</nav>" +
+      '<nav aria-label="Main">' + NAV.concat(S.isAdmin ? [["admin", "Admin"]] : []).map(function (n) { var c = n[0] === "kitorders" ? newKitCount() : 0; return '<a href="#/' + n[0] + '"' + (section === n[0] ? ' aria-current="page"' : "") + ">" + n[1] + (c ? ' <span class="navbadge">' + c + "</span>" : "") + "</a>"; }).join("") + "</nav>" +
       '<div class="shopname">' + esc(S.shop.name) + "<br>" + esc(L.ROLES[S.role] || S.role) + "</div></aside>" +
       '<div><div class="top no-print"><form data-form="search" class="search" role="search"><label class="hidden" for="q">Search tickets</label>' +
       '<input id="q" name="q" type="search" placeholder="Search ticket #, customer, phone, bike, serial…  (press /)" value="' + esc(searchVal) + '"></form>' +
@@ -275,7 +278,7 @@
     var low = S.items.filter(L.isLowStock);
     var recent = S.tickets.slice().sort(function (a, b) { return a.updated_at < b.updated_at ? 1 : -1; }).slice(0, 8);
     return '<div class="row" style="margin-bottom:12px"><h1>Dashboard</h1><span><button class="btn" type="button" data-action="camera">📷 Scan a bike</button><a class="btn lime" href="#/newticket">+ New ticket</a></span></div>' +
-      theftAlerts() + protectionDash() +
+      theftAlerts() + kitOrdersAlert() + protectionDash() +
       '<div class="stats"><a class="stat" href="#/queue"><span class="muted small">Open tickets</span><b>' + open.length + "</b></a>" +
       '<a class="stat' + (safety ? " alert" : "") + '" href="#/queue?safety=1"><span class="muted small">Safety flagged</span><b>' + safety + "</b></a>" +
       L.OPEN.map(function (s) { return '<a class="stat" href="#/queue?status=' + s + '"><span class="muted small">' + esc(L.statusLabel(s)) + "</span><b>" + (counts[s] || 0) + "</b></a>"; }).join("") + "</div>" +
@@ -289,6 +292,42 @@
         return '<tr class="click" data-href="#/item/' + i.id + '"><td>' + esc(i.name) + '</td><td class="num low">' + qty(i.qty_on_hand) + '</td><td class="num">' + qty(i.low_stock_threshold) + "</td></tr>";
       }).join("") + "</table>" : '<div class="empty">Nothing is low.</div>') + '</div><div class="card"><h2>Updated</h2><p class="muted small">This page refreshes itself every 30 seconds and when you come back to it, so changes made on another phone or computer show up here. Last refreshed ' +
       new Date().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", second: "2-digit" }) + '.</p><button class="btn ghost small" data-action="refreshnow">Refresh now</button></div></div>';
+  }
+  function kitOrdersAlert() {
+    var n = newKitCount(); if (!n) return "";
+    return '<a class="card kitalert" href="#/kitorders"><b>📦 ' + n + " new kit order" + (n > 1 ? "s" : "") + "</b> · registered online and ready to set up and print <span>Open →</span></a>";
+  }
+  function vKitOrders(q) {
+    var all = S.kitOrders || [], tab = q.tab || "new";
+    var lists = { new: all.filter(function (o) { return o.status === "new"; }), waiting: all.filter(function (o) { return o.status === "waiting_rider"; }),
+      done: all.filter(function (o) { return o.status === "done"; }), dismissed: all.filter(function (o) { return o.status === "dismissed"; }) };
+    var tabs = [["new", "New"], ["waiting", "Waiting for rider"], ["done", "Set up"], ["dismissed", "Dismissed"]].map(function (t) {
+      return '<a class="btn' + (tab === t[0] ? "" : " ghost") + ' small" href="#/kitorders?tab=' + t[0] + '">' + t[1] + " (" + lists[t[0]].length + ")</a>"; }).join("");
+    var link = S.shop.kit_slug ? "https://erideid.com/register/?s=" + S.shop.kit_slug : "";
+    var row = function (k, v) { return v ? "<tr><th>" + k + "</th><td>" + v + "</td></tr>" : ""; };
+    var card = function (o) {
+      var bike = [o.brand, o.model].filter(Boolean).join(" ");
+      var vt = { ebike: "E-bike", escooter: "E-scooter", other: "Bike" }[o.vehicle_type] || "Bike";
+      var actions = o.status === "new" ? '<button class="btn lime" data-action="kitcreate" data-id="' + o.id + '">Create bike + plan</button><button class="btn ghost small" data-action="kitdismiss" data-id="' + o.id + '">Dismiss</button>'
+        : o.status === "waiting_rider" ? '<span class="small muted">Waiting for the rider to add their bike details from the private link.</span> <button class="btn ghost small" data-action="kitdismiss" data-id="' + o.id + '">Dismiss</button>'
+        : o.status === "done" && o.bike_id ? '<a class="btn lime" href="#/label/' + o.bike_id + '">Print stickers &amp; wallet card</a>' + (function () { var pl = activePlan(o.bike_id); return pl ? '<a class="btn ghost" href="#/install/' + pl.id + '">Install sheet</a><a class="btn ghost" href="#/certificate/' + pl.id + '">Certificate</a>' : ""; })() + '<a class="btn ghost" href="#/bike/' + o.bike_id + '">Bike</a>'
+        : o.status === "dismissed" ? '<button class="btn ghost small" data-action="kitrestore" data-id="' + o.id + '">Restore</button>' : "";
+      return '<div class="card kitorder' + (o.status === "new" ? " new" : "") + '"><div class="row"><h2>' + esc(o.rider_name || o.buyer_name) + (o.is_gift ? ' <span class="pill">🎁 gift from ' + esc(o.buyer_name) + "</span>" : "") +
+        '</h2><span class="small muted">' + esc(when(o.created_at)) + "</span></div>" +
+        '<div class="grid2"><table class="kv2">' + row("Bike", bike ? esc(vt + " · " + bike) + (o.color ? " · " + esc(o.color) : "") : '<span class="muted">not given yet</span>') +
+        row("Serial", o.serial_number ? '<span class="mono">' + esc(o.serial_number) + "</span>" : (o.status === "waiting_rider" ? "" : '<span class="muted">not given: ask for a photo</span>')) +
+        row("Crash ID", o.crash_contact_name ? esc(o.crash_contact_name) + (o.crash_contact_relation ? " (" + esc(o.crash_contact_relation) + ")" : "") + " · " + esc(o.crash_contact_phone) + (o.crash_note ? '<br><span class="small">Note: ' + esc(o.crash_note) + "</span>" : "") : "") +
+        row("Note", o.note ? esc(o.note) : "") + "</table>" +
+        '<table class="kv2">' + row("Rider", esc(o.rider_name || "") + (o.rider_phone ? " · " + esc(o.rider_phone) : "") + (o.rider_email ? "<br>" + esc(o.rider_email) : "")) +
+        row(o.is_gift ? "Bought by" : "Order name", esc(o.buyer_name) + (o.buyer_email ? "<br>" + esc(o.buyer_email) : "") + (o.buyer_phone ? "<br>" + esc(o.buyer_phone) : "")) + "</table></div>" +
+        '<div class="row" style="justify-content:flex-start;flex-wrap:wrap;margin-top:8px">' + actions + "</div></div>";
+    };
+    var list = lists[tab] || lists.new;
+    return '<div class="row" style="margin-bottom:12px"><h1>Kit orders</h1><span><button class="btn ghost" data-action="refreshnow">Refresh</button></span></div>' +
+      '<p class="small muted">After paying online, buyers fill in their bike and Crash ID details on your registration page, and they land here. Check the name or email matches a paid order in Square (or Stripe/PayPal), then tap <b>Create bike + plan</b> and print.' +
+      (link ? ' Registration page: <a href="' + esc(link) + '" target="_blank" rel="noopener">' + esc(link.replace("https://", "")) + "</a>" : ' Turn on your kit page in <a href="#/settings">Settings → Sell kits online</a> first.') + "</p>" +
+      '<div class="row" style="justify-content:flex-start;flex-wrap:wrap;margin-bottom:10px">' + tabs + "</div>" +
+      (list.length ? list.map(card).join("") : '<div class="card empty">' + ({ new: "No new kit orders.", waiting: "No gifts waiting for the rider.", done: "None set up yet.", dismissed: "Nothing dismissed." }[tab] || "") + "</div>");
   }
   function protectionDash() {
     var t = today(), act = (S.plans || []).filter(function (p) { return p.starts_on <= t && p.ends_on >= t; });
@@ -765,7 +804,8 @@
     var live = sh.kit_enabled && sh.kit_slug, link = live ? KIT_URL + encodeURIComponent(sh.kit_slug) : "";
     return '<div class="card" id="kitpage"><h2>🌐 Sell kits online</h2>' +
       '<p class="small">Get a page on erideid.com where anyone can buy a Theft Protection kit from you, even as a gift. Make a checkout link for each offer in your own Square, Stripe or PayPal and paste it below: the money goes straight to you. When an order comes in, add the bike, sell the plan with <b>Mail-order or gift kit</b> ticked, then print and mail the stickers, wallet card and install sheet.</p>' +
-      (live ? '<p class="banner ok">Your page is live: <a href="' + esc(link) + '" target="_blank" rel="noopener"><b>' + esc(link.replace("https://", "")) + '</b></a> <button class="btn ghost small" type="button" data-action="copykit" data-url="' + esc(link) + '">Copy link</button></p>' : "") +
+      (live ? '<p class="banner ok">Your page is live: <a href="' + esc(link) + '" target="_blank" rel="noopener"><b>' + esc(link.replace("https://", "")) + '</b></a> <button class="btn ghost small" type="button" data-action="copykit" data-url="' + esc(link) + '">Copy link</button></p>' +
+        '<div class="banner warn"><b>One-time setup so orders arrive here with clean details:</b> in your Square payment link (or Stripe/PayPal), turn on <b>Redirect to a website after checkout</b> and paste <span class="mono">https://erideid.com/register/?s=' + esc(sh.kit_slug) + '</span> <button class="btn ghost small" type="button" data-action="copykit" data-url="https://erideid.com/register/?s=' + esc(sh.kit_slug) + '">Copy</button><br>Buyers then fill in their bike and Crash ID details, and the order shows up in <a href="#/kitorders">Kit orders</a>. You can turn off the custom fields in Square.</div>' : "") +
       '<form data-form="kitpage"><label class="inline"><input type="checkbox" name="enabled"' + (sh.kit_enabled ? " checked" : "") + dis + '> Show my kit page</label>' +
       '<label for="kp-s">Page address</label><div class="row" style="justify-content:flex-start;gap:6px;flex-wrap:nowrap"><span class="small muted" style="white-space:nowrap">erideid.com/kit/?s=</span><input id="kp-s" name="slug" maxlength="40" value="' + esc(sh.kit_slug || guess) + '"' + dis + '></div>' +
       [0, 1, 2].map(function (i) { return row(offers[i], i); }).join("") +
@@ -1170,6 +1210,7 @@
         case "label": body = vLabel(r.id, r.q || {}); break;
         case "certificate": body = vCertificate(r.id); break;
         case "card": body = vWalletCard(r.id); break;
+        case "kitorders": body = vKitOrders(r.q || {}); break;
         case "install": body = vInstallSheet(r.id); break;
         case "inventory": body = vInventory(r.q); break;
         case "item":
@@ -1409,6 +1450,15 @@
       case "camera": return openCamera();
       case "closecam": return closeCamera();
       case "print": return window.print();
+      case "kitcreate": return act(async function () {
+        var bid = await rpc("create_from_kit_order", { p_order: id, p_start: today() });
+        await reload(true); location.hash = "#/label/" + bid + "?size=all";
+      }, "Bike and plan set up. Print the stickers and wallet card.");
+      case "kitdismiss": return act(async function () {
+        if (!confirm("Dismiss this kit order? (Use this for duplicates or orders that weren't paid. You can restore it later.)")) return;
+        await rpc("dismiss_kit_order", { p_order: id, p_restore: false }); await reload(true); await render();
+      }, "Dismissed.");
+      case "kitrestore": return act(async function () { await rpc("dismiss_kit_order", { p_order: id, p_restore: true }); await reload(true); await render(); }, "Restored.");
       case "copykit": return act(async function () {
         var u = a.getAttribute("data-url");
         try { await navigator.clipboard.writeText(u); } catch (x) { window.prompt("Copy this link:", u); return; }
@@ -1742,7 +1792,7 @@
   var refreshing = false;
   async function autoRefresh() {
     if (refreshing || busy || document.hidden || cam || !S.user || !S.shop || !S.loaded) return;
-    var r = route(); if (r.name !== "dashboard" && r.name !== "queue" && r.name !== "ticket") return;
+    var r = route(); if (r.name !== "dashboard" && r.name !== "queue" && r.name !== "ticket" && r.name !== "kitorders") return;
     var a = document.activeElement;
     if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && (a.value || (a.id !== "q" && a.id !== "scan"))) return;
     refreshing = true;

@@ -3,5 +3,6 @@ Allow: /
 Disallow: /app/
 Disallow: /approve/
 Disallow: /p/
+Disallow: /register/
 
 Sitemap: https://erideid.com/sitemap.xml
