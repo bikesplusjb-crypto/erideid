@@ -323,24 +323,30 @@
     var link = function (p, all) { return "#/kitprint/" + batch + "?printer=" + p + (all ? "&all=1" : ""); };
     var ptab = function (p, txt) { return '<a class="btn' + (printer === p ? "" : " ghost") + ' small" href="' + link(p, !unusedOnly) + '">' + txt + "</a>"; };
     var qrOf = function (code) { if (!window.qrcode) return ""; var qr = window.qrcode(0, "M"); qr.addData(PASSPORT_URL + encodeURIComponent(code)); qr.make(); return qr.createSvgTag({ cellSize: 5, margin: 1, scalable: true }); };
-    var shop = esc(S.shop.name), z = printer !== "sheet";
+    var shop = esc(S.shop.name), z = printer !== "sheet", phone = esc(S.shop.contact_phone || "");
+    // Fill-in wallet sticker: owner writes their name and serial by pen. Goes on the back of a business card.
+    var wallet = function (svg, c) {
+      return '<div class="zwrap"><div class="zl zw zfill"><div class="q">' + svg + '</div><div class="t"><div class="zr">THEFT PROTECTION</div>' +
+        '<div class="zs">Name <span class="ln"></span></div><div class="zs">Serial <span class="ln"></span></div>' +
+        '<div class="zs zst">Stolen? Call ' + shop + (phone ? " " + phone : "") + "</div><div class=\"zc\">" + c + "</div></div></div></div>";
+    };
     var set = function (k) {
       var svg = qrOf(k.code) || '<p class="banner err">QR library did not load.</p>', c = esc(k.code), h;
       if (z) {
         h = '<div class="zwrap"><div class="zl"><div class="q">' + svg + '</div><div class="t"><div class="zb">eRideID</div><div class="zr">SCAN TO ACTIVATE</div><div class="zs">Theft Protection + Crash ID</div><div class="zc">' + c + '</div><div class="zs zshop">' + shop + "</div></div></div></div>" +
           '<div class="zwrap"><div class="zl mini"><div class="q">' + svg + '</div><div class="zc">' + c + "</div></div></div>" +
-          '<div class="zwrap"><div class="zl"><div class="q">' + svg + '</div><div class="t"><div class="zh">IN A<br>CRASH?</div><div class="zh2">SCAN ME</div><div class="zs">Emergency contact</div><div class="zc">' + c + "</div></div></div></div>";
+          '<div class="zwrap"><div class="zl"><div class="q">' + svg + '</div><div class="t"><div class="zh">IN A<br>CRASH?</div><div class="zh2">SCAN ME</div><div class="zs">Emergency contact</div><div class="zc">' + c + "</div></div></div></div>" + wallet(svg, c);
         return printer === "ship" ? '<div class="lblset ship">' + h + "</div>" : h;
       }
       return '<div class="kitset"><div class="label"><div class="lbrand">eRideID · SCAN TO ACTIVATE</div><div style="width:1.6in;margin:0 auto">' + svg + '</div><div class="code">' + c + '</div><div class="small">Theft Protection + Crash ID</div><div class="small">' + shop + "</div></div>" +
         '<div class="label mini"><div class="qr">' + svg + '</div><div class="code">' + c + "</div></div>" +
-        '<div class="label helmet"><div class="hl-top">IN A CRASH?<br>SCAN ME</div><div style="width:1.1in;margin:0 auto">' + svg + '</div><div class="code">' + c + "</div></div></div>";
+        '<div class="label helmet"><div class="hl-top">IN A CRASH?<br>SCAN ME</div><div style="width:1.1in;margin:0 auto">' + svg + '</div><div class="code">' + c + "</div></div>" + wallet(svg, c) + "</div>";
     };
     setLabelPage(printer === "zebra" ? "@page{size:2in 1.25in;margin:0}" : printer === "ship" ? "@page{size:4in 6in;margin:0}" : "");
-    var tips = printer === "ship" ? "One 4″ × 6″ label per kit with all 3 stickers. Paper size <b>4 × 6 in</b>, margins <b>None</b>, scale <b>100%</b>." : printer === "zebra" ? "3 labels per kit (main, hidden mini, helmet), kit after kit. Paper size <b>2 × 1.25 in</b>, margins <b>None</b>, scale <b>100%</b>." : "One row per kit on sticker paper. Cut them apart.";
+    var tips = printer === "ship" ? "One 4″ × 6″ label per kit with all 4 stickers. Paper size <b>4 × 6 in</b>, margins <b>None</b>, scale <b>100%</b>." : printer === "zebra" ? "4 labels per kit (main, hidden mini, helmet, fill-in wallet sticker), kit after kit. Paper size <b>2 × 1.25 in</b>, margins <b>None</b>, scale <b>100%</b>." : "One row per kit on sticker paper. Cut them apart.";
     return '<div class="row no-print" style="margin-bottom:12px"><h1>Print kit batch #' + esc(batch) + '</h1><span><button class="btn lime" data-action="print">Print ' + list.length + " kit" + (list.length === 1 ? "" : "s") + '</button><a class="btn ghost" href="#/kitorders?tab=preprinted">Back</a></span></div>' +
       '<div class="row no-print" style="justify-content:flex-start;margin-bottom:6px"><span class="small muted">Printer:</span>' + ptab("zebra", "Label printer (2″ × 1.25″)") + ptab("ship", "Shipping-label printer (4″ × 6″)") + ptab("sheet", "Regular printer") + "</div>" +
-      '<p class="no-print small muted">' + tips + " Put each kit's 3 stickers in a bag with a card that says <b>“Scan the big sticker to activate.”</b> No wallet card in pre-printed kits: it needs the owner's name and serial, so print it after you tap Create (it opens automatically). " +
+      '<p class="no-print small muted">' + tips + " Put each kit's stickers in a bag with a blank business card and a note: <b>“Scan the big sticker to activate.”</b> The wallet sticker has blank lines: the owner writes their name and serial in pen and sticks it on the business card. (After you tap Create you can also print a filled-in one.) " +
       (unusedOnly ? (codes.length > list.length ? 'Showing the ' + list.length + ' unused kits. <a href="' + link(printer, true) + '">Show all ' + codes.length + "</a>." : "") : '<a href="' + link(printer, false) + '">Unused only</a>.') + "</p>" +
       (list.length ? list.map(set).join("") : '<div class="card empty">Every kit in this batch has been activated.</div>');
   }
