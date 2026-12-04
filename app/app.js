@@ -859,7 +859,7 @@
     q = q || {};
     var kind = { main: "main", mini: "mini", helmet: "helmet", wallet: "wallet" }[q.size] || "all";
     var printer = q.printer || (function () { try { return localStorage.getItem("ebp.labelPrinter"); } catch (e) { return null; } })() || "zebra";
-    if (printer !== "sheet") printer = "zebra";
+    if (printer !== "sheet" && printer !== "ship") printer = "zebra";
     try { localStorage.setItem("ebp.labelPrinter", printer); } catch (e) {}
     var url = PASSPORT_URL + encodeURIComponent(b.passport_code), svg = "";
     if (window.qrcode) { var qr = window.qrcode(0, "M"); qr.addData(url); qr.make(); svg = qr.createSvgTag({ cellSize: 5, margin: 1, scalable: true }); }
@@ -868,7 +868,7 @@
     var tab = function (k, txt) { return '<a class="btn' + (kind === k ? "" : " ghost") + ' small" href="' + link(k, printer) + '">' + txt + "</a>"; };
     var ptab = function (p, txt) { return '<a class="btn' + (printer === p ? "" : " ghost") + ' small" href="' + link(kind, p) + '">' + txt + "</a>"; };
     var tabs = '<div class="row no-print" style="justify-content:flex-start;margin-bottom:6px">' + tab("all", "All 4") + tab("main", "Main sticker") + tab("mini", "Hidden mini sticker") + tab("helmet", "Helmet sticker") + tab("wallet", printer === "zebra" ? "Wallet sticker" : "Wallet card") + (function () { var pl = activePlan(id); return pl ? '<a class="btn ghost small" href="#/certificate/' + pl.id + '">Certificate</a>' : ""; })() + "</div>" +
-      '<div class="row no-print" style="justify-content:flex-start;margin-bottom:8px"><span class="small muted">Printer:</span>' + ptab("zebra", "Label printer (2″ × 1.25″)") + ptab("sheet", "Regular printer") + "</div>";
+      '<div class="row no-print" style="justify-content:flex-start;margin-bottom:8px"><span class="small muted">Printer:</span>' + ptab("zebra", "Label printer (2″ × 1.25″)") + ptab("ship", "Shipping-label printer (4″ × 6″)") + ptab("sheet", "Regular printer") + "</div>";
     var plan = activePlan(id);
     if (kind === "wallet" && printer === "sheet") {
       setLabelPage("");
@@ -876,12 +876,12 @@
     }
     var help = {
       wallet: "Stick it on the back of one of your business cards: the owner keeps it in their wallet with the bike's serial number, QR code and your phone number.",
-      all: "Prints all 4 in one go" + (printer === "zebra" ? ", one per label: main sticker, hidden mini sticker, helmet sticker and the wallet sticker (stick it on the back of your business card)." : " on one sheet: the 3 stickers and the fold-over wallet card.") + " Main: top tube or seat tube, where it's seen. Mini: hidden (under the seat, battery tray or bottom bracket). Helmet: back of the rider's helmet" + (b.crash_public ? "." : ' (turn on <a href="#/bike/' + id + '">Crash ID</a> so it shows the emergency-contact button).') + "",
+      all: "Prints all 4 in one go" + (printer === "ship" ? " on one 4″ × 6″ label: main sticker, hidden mini sticker, helmet sticker and the wallet sticker." : printer === "zebra" ? ", one per label: main sticker, hidden mini sticker, helmet sticker and the wallet sticker (stick it on the back of your business card)." : " on one sheet: the 3 stickers and the fold-over wallet card.") + " Main: top tube or seat tube, where it's seen. Mini: hidden (under the seat, battery tray or bottom bracket). Helmet: back of the rider's helmet" + (b.crash_public ? "." : ' (turn on <a href="#/bike/' + id + '">Crash ID</a> so it shows the emergency-contact button).') + "",
       main: "Put it where it's seen (top tube or seat tube). Anyone can scan it with a phone camera: they see the bike is registered, or a red STOLEN warning if it's been reported, and can message your shop. Owner details are never shown.",
       mini: "Same passport code, QR only. Hide it where a thief won't look: under the seat, inside the battery tray, under the motor cover or under the bottom bracket. If the main sticker is peeled off, this one still proves whose bike it is. Trim around the QR with scissors if you need it smaller.",
       helmet: "Goes on the back of the rider's helmet. In a crash the rider and bike can end up apart: this sticker opens the same page, with the <b>Call emergency contact</b> button" + (b.crash_public ? "" : ' <b>once you turn on Crash ID</b> on the <a href="#/bike/' + id + '">bike page</a>') + "."
     }[kind];
-    var tips = printer === "zebra" ? '<p class="no-print small muted">In the print window choose your Zebra, paper size <b>2 × 1.25 in</b>, margins <b>None</b>, scale <b>100%</b>. One sticker prints per label.</p>' : '<p class="no-print small muted">Prints at true size on regular paper. Use sticker paper and cut it out.</p>';
+    var tips = printer === "ship" ? '<p class="no-print small muted">All 4 print together on <b>one 4″ × 6″ label</b>. Cut them apart with scissors. In the print window choose your label printer, paper size <b>4 × 6 in</b>, margins <b>None</b>, scale <b>100%</b>. Shipping labels are usually heat-sensitive paper that fades in the sun: fine for testing or indoor use, not for bikes.</p>' : printer === "zebra" ? '<p class="no-print small muted">In the print window choose your Zebra, paper size <b>2 × 1.25 in</b>, margins <b>None</b>, scale <b>100%</b>. One sticker prints per label.</p>' : '<p class="no-print small muted">Prints at true size on regular paper. Use sticker paper and cut it out.</p>';
     var code = esc(b.passport_code), html;
     var one = function (k) {
       var save = kind; kind = k;
@@ -889,7 +889,7 @@
     };
     var build = function () {
     var html;
-    if (printer === "zebra") {
+    if (printer === "zebra" || printer === "ship") {
       if (kind === "wallet") {
         var cw = byId(S.customers, b.customer_id) || {}, bk = [b.brand, b.model].filter(Boolean).join(" ") || bikeName(b);
         html = '<div class="zl zw"><div class="q">' + svg + '</div><div class="t"><div class="zr">' + (plan ? "THEFT PROTECTION" : "eRideID PASSPORT") + "</div>" +
@@ -910,8 +910,9 @@
     }
     return html;
     };
-    setLabelPage(printer === "zebra" ? "@page{size:2in 1.25in;margin:0}" : "");
-    html = kind === "all" ? '<div class="lblset ' + printer + '">' + one("main") + one("mini") + one("helmet") + (printer === "zebra" ? one("wallet") : "") + "</div>" + (printer === "sheet" ? walletCardHtml(b, plan) : "") : build();
+    setLabelPage(printer === "zebra" ? "@page{size:2in 1.25in;margin:0}" : printer === "ship" ? "@page{size:4in 6in;margin:0}" : "");
+    html = kind === "all" ? '<div class="lblset ' + printer + '">' + one("main") + one("mini") + one("helmet") + (printer !== "sheet" ? one("wallet") : "") + "</div>" + (printer === "sheet" ? walletCardHtml(b, plan) : "") : build();
+    if (printer === "ship" && kind !== "all") html = '<div class="lblset ship">' + html + "</div>";
     var title = { all: "Print stickers", main: "Main sticker", mini: "Hidden mini sticker", helmet: "Helmet sticker", wallet: "Wallet sticker" }[kind];
     return '<div class="row no-print" style="margin-bottom:12px"><h1>' + title + '</h1><span><button class="btn lime" data-action="print">' + (kind === "all" ? "Print all 4" : "Print label") + '</button><a class="btn ghost" href="#/bike/' + id + '">Back to bike</a></span></div>' + tabs + '<p class="no-print muted small">' + help + "</p>" + tips + html;
   }
