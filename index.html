@@ -82,9 +82,25 @@ section{padding:clamp(56px,8vw,96px) 0}
 .sec-h{max-width:720px;margin-bottom:40px}
 .sec-h h2{font-size:clamp(30px,4vw,42px)}
 .sec-h p{color:var(--ink2);margin:14px 0 0;font-size:18px}
-.proof{padding:22px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:#fff}
-.proof .wrap{display:flex;gap:14px 34px;flex-wrap:wrap;align-items:center;justify-content:center;color:var(--ink2);font-size:15px}
-.proof b{color:var(--ink)}
+.pillars{padding:28px 0 30px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:#fff}
+.pillars .wrap{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.pil{display:flex;flex-direction:column;gap:6px;padding:20px;border:1px solid var(--line);border-radius:16px;text-decoration:none;color:var(--ink2);background:#fff;transition:border-color .15s,transform .15s}
+.pil:hover{border-color:var(--teal);transform:translateY(-2px)}
+.pil.red{border-color:#F3C2C2;background:#FFF7F7}.pil.red:hover{border-color:#E5484D}
+.pil .pi{font-size:26px}.pil b{font-family:var(--f-head);font-size:20px;color:var(--ink)}.pil span{font-size:15px}.pil i{font-style:normal;font-weight:700;color:var(--teal-dk);margin-top:auto;font-size:14.5px}.pil.red i{color:#B91C1C}
+.proofline{text-align:center;color:var(--muted);font-size:14.5px;margin:18px 0 0;padding:0 18px}.proofline b{color:var(--ink2)}
+@media(max-width:860px){.pillars .wrap{grid-template-columns:1fr}}
+.crash{background:var(--wash)}
+.crash h2{font-size:clamp(30px,4vw,42px)}
+.theft .phone{position:sticky;top:110px;align-self:start;margin-top:40px}
+.crash .grid{display:grid;grid-template-columns:.9fr 1.1fr;gap:clamp(28px,5vw,64px);align-items:center}
+.crash ul{list-style:none;padding:0;margin:0 0 22px;display:grid;gap:12px}.crash li{padding-left:28px;position:relative;font-size:16px}
+.crash li:before{content:"";position:absolute;left:0;top:6px;width:14px;height:14px;border-radius:50%;background:#E5484D}
+.phone .hurt{background:#fff;border:2px solid #E5484D;border-radius:0 0 14px 14px;padding:14px}.phone .hurt b.big{display:block;font-family:var(--f-head);font-size:20px;color:#B91C1C;margin-bottom:4px}
+.phone .call{display:block;margin:10px 0 6px;background:#E5484D;color:#fff;border-radius:10px;padding:12px;text-align:center;font-weight:800;font-size:15px}
+.phone .rn{background:#FFF1F1;border-radius:8px;padding:8px;font-size:12.5px}
+@media(max-width:900px){.crash .grid{grid-template-columns:1fr}.crash .phone{order:2}}
+.theft .links{margin:10px 0 18px;font-size:15px;color:#C9D4DE}.theft .links a{color:var(--teal);font-weight:600;margin-right:14px}
 .features{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
 .feat{border:1px solid var(--line);border-radius:14px;padding:22px;background:#fff}
 .feat .ico{width:42px;height:42px;border-radius:10px;background:var(--teal-bg);display:grid;place-items:center;margin-bottom:14px}
@@ -183,7 +199,7 @@ footer .links{display:flex;gap:20px;flex-wrap:wrap}
   <div class="wrap bar">
     <a class="logo" href="./" aria-label="eRideID home"><img src="favicon.svg" alt=""><b>eRide<span>ID</span></b></a>
     <nav class="nav" aria-label="Main">
-      <a href="#features">Features</a><a href="#theft">Theft protection</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a><a href="protect/">For riders</a>
+      <a href="#features">Features</a><a href="#theft">Theft protection</a><a href="#crash">Crash ID</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a><a href="protect/">For riders</a>
     </nav>
     <a class="btn ghost" href="app/">Staff sign in</a>
     <a class="btn primary" href="app/">Start free trial</a>
@@ -196,7 +212,7 @@ footer .links{display:flex;gap:20px;flex-wrap:wrap}
     <div>
       <p class="eyebrow">Shop software for e-bike repair</p>
       <h1>Service records that <em>follow the bike.</em></h1>
-      <p class="lead">eRideID runs your repair counter: check-in, estimates that lock, customer approvals on record, parts and stock, for e-bikes and e-scooters. Every bike gets a QR ID, so its full service history is one scan away, and if it's ever stolen, the sticker says so.</p>
+      <p class="lead">eRideID runs your repair counter: check-in, estimates that lock, customer approvals on record, parts and stock, for e-bikes and e-scooters. Every bike gets a QR ID: its full service history is one scan away, if it's stolen the sticker says so, and if the rider crashes it helps them get help.</p>
       <div class="ctas">
         <a class="btn teal" href="app/">Start your 14-day free trial</a>
         <a class="btn ghost" href="#pricing">See pricing</a>
@@ -235,21 +251,15 @@ footer .links{display:flex;gap:20px;flex-wrap:wrap}
   </div>
 </section>
 
-<div class="proof"><div class="wrap">
-  <span><b>Built inside a working e-bike repair shop</b> on Florida's Treasure Coast</span>
-  <span>14-day free trial</span>
-  <span>Any brand, any motor system</span>
-  <span>Stolen-bike alerts across every shop</span>
-</div></div>
-
-<section id="tour" class="tour">
-  <div class="wrap">
-    <div class="sec-h"><p class="eyebrow">See it in one minute</p><h2>A quick tour of eRideID</h2></div>
-    <video controls muted playsinline preload="none" poster="media/erideid-tour.jpg" aria-label="One-minute tour of eRideID">
-      <source src="media/erideid-tour.mp4" type="video/mp4">
-    </video>
-  </div>
+<section class="pillars"><div class="wrap">
+  <a class="pil" href="#features"><span class="pi">🧾</span><b>Repair counter</b><span>Check-in, locked estimates, approvals on record, parts and stock.</span><i>See features →</i></a>
+  <a class="pil red" href="#theft"><span class="pi">🚨</span><b>Theft protection</b><span>Flag a stolen bike in seconds. Every scan shows REPORTED STOLEN, every shop is a checkpoint.</span><i>How it works →</i></a>
+  <a class="pil" href="#crash"><span class="pi">🚑</span><b>Crash ID</b><span>If the rider is hurt, anyone who scans the bike or helmet can call their emergency contact.</span><i>See Crash ID →</i></a>
+</div>
+<p class="proofline"><b>Built inside a working e-bike repair shop</b> on Florida's Treasure Coast · 14-day free trial · Any brand, any motor system</p>
 </section>
+
+
 
 <section id="theft" class="theft">
   <div class="wrap grid">
@@ -258,14 +268,14 @@ footer .links{display:flex;gap:20px;flex-wrap:wrap}
       <h2>The sticker that tells everyone it's stolen.</h2>
       <p class="lead2">Every eRideID QR sticker works with any phone camera. If the owner reports the bike stolen, anyone who scans it sees a red warning, and every eRideID shop becomes a checkpoint.</p>
       <ul>
-        <li><b>Report it in seconds.</b> The shop marks the bike stolen, with the police report number. Mark it recovered when it comes home.</li>
-        <li><b>Buyers see the warning.</b> Scan before you buy a used e-bike, or <a href="check/" style="color:var(--teal)">check the serial number here</a>: "Registered" or "REPORTED STOLEN, don't buy it".</li>
-        <li><b>Finders can tip off the shop.</b> Anyone who scans it can send a message, with their location if they choose. The owner's name and phone are never shown.</li>
-        <li><b>Every shop is a checkpoint.</b> If a stolen bike comes into another eRideID shop for repair, scanning the sticker or typing the serial number brings up a red alert and who to call.</li>
-        <li><b>A hidden second sticker.</b> A tiny QR-only sticker goes somewhere a thief won't look, so the bike can still be identified if the main one is peeled off.</li>
-        <li><b>Crash ID.</b> With the owner's OK, the sticker page shows a big "Call emergency contact" button and a short rider note, so if the rider is hurt, anyone who scans the bike or the matching helmet sticker can reach their family. Hidden automatically if the bike is reported stolen.</li>
+        <li><b>Report it in seconds.</b> The shop marks it stolen, with the police report number.</li>
+        <li><b>Buyers see the warning.</b> Scan before you buy, or <a href="check/" style="color:var(--teal)">check a serial number here</a>.</li>
+        <li><b>Finders can tip off the shop,</b> with their location. The owner's details are never shown.</li>
+        <li><b>Every shop is a checkpoint.</b> A stolen bike that comes in for repair triggers a red alert.</li>
+        <li><b>A hidden second sticker</b> still proves whose bike it is if the main one is peeled off.</li>
       </ul>
-      <p style="margin:6px 0 14px"><a class="btn" href="protect/" style="margin-right:8px;background:var(--teal);color:var(--ink)">Riders: find a shop near you</a><a class="btn ghost" href="p/?demo=ok" style="margin-right:8px">See a sample sticker page</a><a class="btn ghost" href="p/?demo=stolen">See a stolen one</a></p>
+      <p><a class="btn" href="protect/" style="background:var(--teal);color:var(--ink)">Riders: find a shop near you</a></p>
+      <p class="links"><a href="p/?demo=stolen">See a stolen sticker page →</a><a href="p/?demo=ok">See a normal one →</a></p>
       <span class="free">Included for every shop. Free for bike owners.</span>
       <div class="earn"><b>Turn it into income: sell Theft Protection plans.</b> Install a tamper-evident sticker plus a hidden backup, record the bike, and print the owner a certificate and wallet card. You set the price. Sell in store, or turn on your own kit page and sell to anyone, anywhere, even as gifts: you mail the stickers. eRideID tracks every plan and reminds you when renewals are due. <b>Two plans a month pays for your whole subscription.</b></div>
     </div>
@@ -278,10 +288,40 @@ footer .links{display:flex;gap:20px;flex-wrap:wrap}
   </div>
 </section>
 
+<section id="crash" class="crash">
+  <div class="wrap grid">
+    <div class="phone" aria-hidden="true">
+      <div class="bar">eRideID<small>BIKE PASSPORT</small></div>
+      <div class="hurt"><b class="big">🚑 Rider hurt?</b>1. Call 911 first.<br>2. Then call their emergency contact:<span class="call">📞 Call Maria (Wife)</span><div class="rn"><b>Rider note:</b> Allergic to penicillin.</div></div>
+    </div>
+    <div>
+      <p class="eyebrow" style="color:#B91C1C">Crash ID</p>
+      <h2>If the rider can't speak, the sticker can.</h2>
+      <p class="lead2" style="color:var(--ink2);font-size:18px;margin:14px 0 20px">E-bike crashes happen fast, and riders often have no ID on them. With the owner's OK, scanning the bike's sticker, or the matching helmet sticker, shows a big button to call their emergency contact.</p>
+      <ul>
+        <li><b>One tap to call family.</b> Police, EMTs or a passer-by see "Call 911 first", then the contact's name and number.</li>
+        <li><b>A short rider note,</b> like an allergy, only if the rider wants it shown.</li>
+        <li><b>A helmet sticker</b> in every kit, because riders and bikes can end up apart.</li>
+        <li><b>Hidden automatically</b> if the bike is reported stolen, so a thief never gets the family's number.</li>
+      </ul>
+      <p><a class="btn primary" href="p/?demo=ok">See a sample Crash ID page</a></p>
+    </div>
+  </div>
+</section>
+
 <div class="checkbar"><div class="wrap">
   <p><b>Buying a used e-bike?</b>Check the sticker code or serial number for free before you pay.</p>
   <form action="check/" method="get"><input name="q" aria-label="Sticker code or serial number" placeholder="EBP-… or serial number" maxlength="60" autocapitalize="characters"><button class="btn primary" type="submit">Check it</button></form>
 </div></div>
+
+<section id="tour" class="tour">
+  <div class="wrap">
+    <div class="sec-h"><p class="eyebrow">See it in one minute</p><h2>A quick tour of eRideID</h2></div>
+    <video controls muted playsinline preload="none" poster="media/erideid-tour.jpg" aria-label="One-minute tour of eRideID">
+      <source src="media/erideid-tour.mp4" type="video/mp4">
+    </video>
+  </div>
+</section>
 
 <section id="features">
   <div class="wrap">
