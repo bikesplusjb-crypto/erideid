@@ -870,6 +870,12 @@
     var tabs = '<div class="row no-print" style="justify-content:flex-start;margin-bottom:6px">' + tab("all", "All 4") + tab("main", "Main sticker") + tab("mini", "Hidden mini sticker") + tab("helmet", "Helmet sticker") + tab("wallet", printer === "zebra" ? "Wallet sticker" : "Wallet card") + (function () { var pl = activePlan(id); return pl ? '<a class="btn ghost small" href="#/certificate/' + pl.id + '">Certificate</a>' : ""; })() + "</div>" +
       '<div class="row no-print" style="justify-content:flex-start;margin-bottom:8px"><span class="small muted">Printer:</span>' + ptab("zebra", "Label printer (2″ × 1.25″)") + ptab("ship", "Shipping-label printer (4″ × 6″)") + ptab("sheet", "Regular printer") + "</div>";
     var plan = activePlan(id);
+    if (kind === "wallet" && printer === "ship") {
+      setLabelPage("@page{size:4in 6in;margin:0}");
+      return '<div class="row no-print" style="margin-bottom:12px"><h1>Wallet card</h1><span><button class="btn lime" data-action="print">Print</button><a class="btn ghost" href="#/bike/' + id + '">Back to bike</a></span></div>' + tabs +
+        '<p class="no-print muted small">Front (with the owner\'s name) on top, back below, both on one 4″ × 6″ label. Cut them out and stick them back to back on a blank or business card. Paper size <b>4 × 6 in</b>, margins <b>None</b>, scale <b>100%</b>.</p>' +
+        '<div class="wc4x6">' + walletCardHtml(b, plan) + "</div>";
+    }
     if (kind === "wallet" && printer === "sheet") {
       setLabelPage("");
       return '<div class="row no-print" style="margin-bottom:12px"><h1>Wallet card</h1><span><button class="btn lime" data-action="print">Print</button><a class="btn ghost" href="#/bike/' + id + '">Back to bike</a></span></div>' + tabs + walletCardHtml(b, plan);
