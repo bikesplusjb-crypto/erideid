@@ -13295,7 +13295,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
      Crashes and unexpected save failures are sent to client_errors so the software
      owner sees them on the Admin page. Never sends form contents or customer data:
      only the error message, the page (#/route, no query) and the browser. */
-  var APP_VERSION = "cbab0132", reported = 0, lastReport = "";
+  var APP_VERSION = "733dc47f", reported = 0, lastReport = "";
   function reportError(kind, err) {
     try {
       if (!sb || !S.user || reported >= 10) return;
@@ -14017,7 +14017,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     return '<div class="row" style="margin-bottom:12px"><h1>' + esc(bikeName(b)) + (b.archived_at ? ' <span class="pill e-superseded">archived</span>' : "") + stolenPill(b) + protectedPill(b) + '</h1><span><a class="btn ghost" href="#/label/' + id + '">Print stickers &amp; wallet card</a><a class="btn lime" href="#/newticket?bike=' + id + '">+ New ticket</a></span></div>' +
       '<div class="card"><form data-form="editbike" data-id="' + id + '">' + bikeFields(b) + '<label>Notes</label><textarea name="notes" maxlength="2000">' + esc(b.notes || "") + "</textarea>" +
       '<button class="btn" type="submit">Save</button> <button class="btn ghost" type="button" data-action="archive" data-table="bikes" data-id="' + id + '" data-on="' + (b.archived_at ? "0" : "1") + '">' + (b.archived_at ? "Restore" : "Archive") + "</button></form></div>" +
-      protectionCard(b) + crashCard(b) + theftCard(b) +
+      protectionCard(b) + crashCard(b) + familyCard(b) + theftCard(b) +
       '<div class="card"><h2>Tech help</h2><p class="small muted">' + esc(vehicleLabel(b)) + (b.drive_system ? " · " + esc(driveName(b.drive_system)) + " motor system" : " · set the motor system above to filter error codes") + "</p>" + techLinks(b, null) + "</div>" +
       '<div class="card"><h2>Service history</h2>' + ticketTable(tickets) + "</div>";
   }
@@ -14044,6 +14044,23 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       '<label class="inline"><input type="checkbox" name="public"' + (on ? " checked" : "") + '> The owner agreed: show this to anyone who scans the sticker</label>' +
       '<p class="small muted">Anyone who scans the sticker can see this, so ask the owner first. It\'s hidden automatically if the bike is reported stolen.</p>' +
       '<button class="btn" type="submit">Save Crash ID</button></form></details></div>';
+  }
+  // Family safety: Crash ID alerts to the owner's email, lock-screen picture, private ride check-in link.
+  var FAMILY_ALERTS = false; // ride check-ins + crash alerts (sql/035): switched off until the owner says go
+  function familyCard(b) {
+    if (!FAMILY_ALERTS) return '<div class="card"><b>📱 Crash ID lock screen</b> <span class="small muted">· an "In an emergency, scan me" phone lock screen with this bike\'s QR code. Riders can also make it by scanning their sticker.</span><div style="margin-top:8px"><a class="btn ghost small" href="/lock/?c=' + encodeURIComponent(b.passport_code) + '" target="_blank" rel="noopener">Open lock-screen picture</a></div></div>';
+    var c = byId(S.customers, b.customer_id), em = c && c.email, tok = b.checkin_token || (S.checkin || {})[b.id];
+    var ride = tok ? "https://erideid.com/ride/?t=" + tok : null, qr = "";
+    if (ride && window.qrcode) { var q = window.qrcode(0, "M"); q.addData(ride); q.make(); qr = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); }
+    return '<div class="card"><details><summary><b>👨‍👩‍👧 Family safety</b> <span class="small muted">· ride check-ins, crash alerts, lock screen</span></summary>' +
+      (em ? '<p class="small">Alerts go to the owner\'s email: <b>' + esc(em) + "</b>. For a kid's bike, make the parent the customer.</p>"
+          : '<div class="banner warn">No email on <a href="#/customer/' + esc(b.customer_id) + '">this customer</a>, so check-ins and crash alerts can\'t reach anyone. Add the parent\'s email.</div>') +
+      '<h3 style="margin:12px 0 4px">🚲 Ride check-in</h3><p class="small muted">The rider taps <b>Leaving</b>, <b>Arrived</b> or <b>I\'m OK</b> and the parent gets an email with a map link. Scan this QR code with the <b>rider\'s phone</b>, then on that phone: Share → <b>Add to Home Screen</b>. Keep it private: anyone with the link can check in.</p>' +
+      (ride ? '<div class="row" style="justify-content:flex-start;align-items:center;flex-wrap:wrap"><div style="width:150px;background:#fff;padding:6px;border-radius:8px">' + qr + '</div><div><button class="btn ghost small" type="button" data-action="copykit" data-url="' + esc(ride) + '">Copy link</button> <button class="btn ghost small" type="button" data-action="checkinnew" data-id="' + b.id + '">Make a new link</button><p class="small muted">A new link stops the old one working (lost phone, etc.).</p></div></div>'
+        : '<button class="btn" type="button" data-action="checkinlink" data-id="' + b.id + '">Get ride check-in link</button>') +
+      '<h3 style="margin:14px 0 4px">🚑 Crash alerts</h3><p class="small muted">' + (b.crash_public ? "On. If someone scanning the sticker taps <b>Call</b> or <b>Send my location</b>, the owner gets an email right away." : "Turn on Crash ID above, and the owner gets an email when someone uses it.") + "</p>" +
+      '<h3 style="margin:14px 0 4px">📱 Lock-screen picture</h3><p class="small muted">An "In an emergency, scan me" lock screen with this bike\'s QR code. The rider can also make it by scanning their sticker.</p><a class="btn ghost small" href="/lock/?c=' + encodeURIComponent(b.passport_code) + '" target="_blank" rel="noopener">Open lock-screen picture</a>' +
+      "</details></div>";
   }
   function protectionCard(b) {
     var cur = activePlan(b.id), all = plansOf(b.id), t = today(), owner = S.role === "owner";
@@ -14787,6 +14804,12 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         await reload(true); location.hash = "#/kitprint/" + b;
       }, "Kit codes made. Print them.");
       case "kitrestore": return act(async function () { await rpc("dismiss_kit_order", { p_order: id, p_restore: true }); await reload(true); await render(); }, "Restored.");
+      case "checkinlink": case "checkinnew": return act(async function () {
+        var bid = a.getAttribute("data-id"), fresh = a.getAttribute("data-action") === "checkinnew";
+        if (fresh && !confirm("Make a new check-in link? The old one stops working, so the rider will need to add the new one to their phone.")) return;
+        var t = await rpc("bike_checkin_token", { p_bike: bid, p_new: fresh });
+        S.checkin = S.checkin || {}; S.checkin[bid] = t; var bk = bikeById(bid); if (bk) bk.checkin_token = t; await render();
+      }, "Ride check-in link ready.");
       case "copykit": return act(async function () {
         var u = a.getAttribute("data-url");
         try { await navigator.clipboard.writeText(u); } catch (x) { window.prompt("Copy this link:", u); return; }

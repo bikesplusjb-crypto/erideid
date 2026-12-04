@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crash ID lock-screen picture · eRideID</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script src="/app/vendor/erx-qr-144.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;color:#0B1B2B;background:#F6F8FA;line-height:1.5;font-size:17px}
+header{background:#0B1B2B;color:#fff;padding:14px 18px;font-weight:800;font-size:20px}
+main{max-width:520px;margin:0 auto;padding:22px 18px 40px}
+h1{font-size:28px;line-height:1.15;margin:0 0 8px}
+.lead{color:#2B3A4A;margin:0 0 16px}
+.shot{display:block;width:62%;max-width:300px;margin:0 auto 16px;border-radius:26px;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+.btn{display:block;width:100%;text-align:center;font:inherit;font-weight:700;font-size:18px;border:0;border-radius:12px;padding:15px;background:#2CC9B9;color:#0B1B2B;text-decoration:none;cursor:pointer;margin-bottom:10px}
+.btn.ghost{background:#fff;border:1px solid #C9D2DA}
+.card{background:#fff;border:1px solid #E2E7EC;border-radius:14px;padding:16px 18px;margin-top:14px}
+.card h2{font-size:19px;margin:0 0 6px}.card ol{margin:0;padding-left:20px}.card li{margin-bottom:6px}
+.small{font-size:14px;color:#5B6776}
+.warn{background:#FFF4DE;border:1px solid #F1C47A;border-radius:12px;padding:12px 14px;margin-bottom:14px}
+</style>
+</head>
+<body>
+<header>eRideID · Crash ID</header>
+<main id="m">
+  <h1>Your Crash ID lock screen</h1>
+  <p class="lead">If you're ever hurt, anyone holding your locked phone can scan this with their phone and call your emergency contact. No passcode needed.</p>
+  <div id="warn"></div>
+  <img id="shot" class="shot" alt="Lock-screen picture with an emergency QR code">
+  <button class="btn" id="save" type="button">Save picture</button>
+  <a class="btn ghost" id="dl" download="crash-id-lock-screen.png">Download instead</a>
+  <div class="card"><h2>Set it as your lock screen</h2>
+    <ol id="steps"><li><b>iPhone:</b> tap <b>Save picture</b> → <b>Save Image</b>. Open <b>Photos</b>, open the picture, tap <b>Share</b> → <b>Use as Wallpaper</b> → <b>Add</b> → <b>Set as Wallpaper Pair</b>.</li>
+    <li><b>Android:</b> save it, open it in <b>Photos/Gallery</b>, tap <b>⋮</b> → <b>Use as</b> / <b>Set as wallpaper</b> → <b>Lock screen</b>.</li></ol>
+  </div>
+  <div class="card"><h2>Also do this (2 minutes)</h2>
+    <p style="margin:0">Paramedics check your phone's built-in emergency info first. <b>iPhone:</b> Health app → your photo → <b>Medical ID</b> → turn on <b>Show When Locked</b>. <b>Android:</b> Settings → <b>Safety &amp; emergency</b> → <b>Emergency information</b>.</p>
+    <p style="margin:8px 0 0">On iPhone 14 or newer, check <b>Settings → Emergency SOS → Call After Severe Crash</b> is on. For rides, iPhone <b>Check In</b> (in Messages) also tells someone when you arrive.</p>
+  </div>
+  <p class="small" id="codeline"></p>
+</main>
+<script>
+(function () {
+<!--CONFIG-->
+  var qs = new URLSearchParams(location.search), code = (qs.get("c") || "").toUpperCase().trim();
+  var m = document.getElementById("m");
+  if (!/^EBP-[0-9A-F]{10}$/.test(code)) { m.innerHTML = "<h1>Scan your bike sticker first</h1><p>Open this from your bike's sticker page: scan the big sticker with your camera, then tap <b>Save lock-screen picture</b>.</p>"; return; }
+  document.getElementById("codeline").textContent = "Sticker " + code;
+  var W = 1170, H = 2532, cv = document.createElement("canvas"); cv.width = W; cv.height = H; var g = cv.getContext("2d");
+  function rr(x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+  g.fillStyle = "#0B1B2B"; g.fillRect(0, 0, W, H);
+  // leave the top ~38% clear for the phone's clock and widgets
+  var top = 980;
+  g.fillStyle = "#B91C1C"; rr(110, top, W - 220, 170, 34); g.fill();
+  g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle";
+  g.font = "900 82px -apple-system, Helvetica, Arial, sans-serif"; g.fillText("IN AN EMERGENCY", W / 2, top + 88);
+  g.font = "700 64px -apple-system, Helvetica, Arial, sans-serif"; g.fillText("SCAN ME", W / 2, top + 270);
+  g.font = "500 44px -apple-system, Helvetica, Arial, sans-serif"; g.fillStyle = "#C9D4DE"; g.fillText("to call my emergency contact", W / 2, top + 340);
+  var box = 640, bx = (W - box) / 2, by = top + 410;
+  g.fillStyle = "#fff"; rr(bx, by, box, box, 40); g.fill();
+  var qr = qrcode(0, "M"); qr.addData("https://erideid.com/p/?c=" + code); qr.make();
+  var n = qr.getModuleCount(), pad = 44, cell = Math.floor((box - pad * 2) / n), off = Math.floor((box - cell * n) / 2);
+  g.fillStyle = "#000";
+  for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (qr.isDark(r, c)) g.fillRect(bx + off + c * cell, by + off + r * cell, cell, cell);
+  g.fillStyle = "#fff"; g.font = "600 40px Menlo, Consolas, monospace"; g.fillText(code, W / 2, by + box + 70);
+  g.fillStyle = "#2CC9B9"; g.font = "800 46px -apple-system, Helvetica, Arial, sans-serif"; g.fillText("eRideID Crash ID", W / 2, by + box + 150);
+  g.fillStyle = "#9FB0C0"; g.font = "500 36px -apple-system, Helvetica, Arial, sans-serif"; g.fillText("Medical ID: see Emergency on this phone", W / 2, by + box + 215);
+  cv.toBlob(function (blob) {
+    var url = URL.createObjectURL(blob), file = new File([blob], "crash-id-lock-screen.png", { type: "image/png" });
+    document.getElementById("shot").src = url; document.getElementById("dl").href = url;
+    var save = document.getElementById("save");
+    if (navigator.canShare && navigator.canShare({ files: [file] })) save.onclick = function () { navigator.share({ files: [file] }).catch(function () {}); };
+    else { save.textContent = "Download picture"; save.onclick = function () { document.getElementById("dl").click(); }; document.getElementById("dl").style.display = "none"; }
+  }, "image/png");
+  if (typeof CFG !== "undefined") fetch(CFG.url + "/rest/v1/rpc/public_bike", { method: "POST", headers: { "apikey": CFG.key, "Authorization": "Bearer " + CFG.key, "Content-Type": "application/json" }, body: JSON.stringify({ p_code: code }) })
+    .then(function (r) { return r.json(); }).then(function (b) {
+      if (b && b.status === "registered" && !b.crash) document.getElementById("warn").innerHTML = '<div class="warn"><b>Crash ID isn\'t turned on for this bike yet.</b> The picture still works, but scanning it won\'t show a Call button until ' + String(b.shop || "your shop").replace(/[<>&]/g, "") + ' adds your emergency contact.</div>';
+    }).catch(function () {});
+})();
+</script>
+</body>
+</html>

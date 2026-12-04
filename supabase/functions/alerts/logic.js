@@ -50,3 +50,41 @@ export function renewalEmail(r) {
   ].filter(function (l) { return l !== null; });
   return { subject: "Your bike's Theft Protection ends " + day(r.ends_on), text: lines.join("\n") };
 }
+
+// Crash ID used on the sticker page → email the bike's owner (the parent, for a kid's bike).
+export function crashEmail(a) {
+  const when = new Date(a.at).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " (Eastern)";
+  const map = a.lat != null && a.lng != null ? "https://maps.google.com/?q=" + Number(a.lat).toFixed(6) + "," + Number(a.lng).toFixed(6) : null;
+  const first = String(a.owner || "").split(" ")[0] || "there";
+  if (a.action === "leave" || a.action === "arrive" || a.action === "ok") {
+    const what = { leave: "🚲 Left on the " + a.bike, arrive: "📍 Arrived on the " + a.bike, ok: "👍 Checked in OK" }[a.action];
+    const l2 = [what + " · " + when, map ? "Where: " + map + (a.accuracy ? " (accurate to about " + Math.round(a.accuracy) + " m)" : "") : "Location: not shared", "",
+      "Sent from the ride check-in on the " + a.bike + ". Sticker " + a.code + " · " + a.shop];
+    return { subject: what + " · " + when.replace(" (Eastern)", ""), text: l2.join("\n") };
+  }
+  const lines = [
+    "Hi " + first + ",", "",
+    a.action === "location"
+      ? "Someone scanned the Crash ID sticker on the " + a.bike + (a.color ? " (" + a.color + ")" : "") + " and shared where they are."
+      : "Someone scanned the Crash ID sticker on the " + a.bike + (a.color ? " (" + a.color + ")" : "") + " and tapped the button to call " + (a.contact || "the emergency contact") + ".", "",
+    "When: " + when,
+    map ? "Where: " + map + (a.accuracy ? " (accurate to about " + Math.round(a.accuracy) + " m)" : "") : null, "",
+    "This may mean the rider needs help. Call the rider now." + (a.contact_phone ? " The emergency contact on file is " + (a.contact || "") + " " + a.contact_phone + "." : ""),
+    "If it's an emergency, call 911.", "",
+    "It can also be a test or someone scanning by mistake. Nothing else is shared with the person who scanned.", "",
+    "Sticker " + a.code + " · registered with " + a.shop + (a.shop_phone ? " · " + a.shop_phone : "")
+  ].filter(function (l) { return l !== null; });
+  return { subject: (a.action === "location" ? "🚑 Crash ID: location shared for " : "🚑 Crash ID used on ") + a.bike, text: lines.join("\n") };
+}
+
+// Bike Index search result → the few fields the check page shows.
+export function bikeIndexSlim(json) {
+  const bikes = (json && Array.isArray(json.bikes)) ? json.bikes : [];
+  return bikes.slice(0, 5).map(function (b) {
+    return { title: String(b.title || "").slice(0, 120), serial: String(b.serial || "").slice(0, 60), stolen: !!b.stolen,
+      status: String(b.status || (b.stolen ? "stolen" : "")).slice(0, 30),
+      date_stolen: b.date_stolen ? new Date(b.date_stolen * 1000).toISOString().slice(0, 10) : null,
+      location: String(b.stolen_location || "").slice(0, 120), colors: Array.isArray(b.frame_colors) ? b.frame_colors.slice(0, 3).join(", ") : "",
+      url: /^https:\/\/bikeindex\.org\//.test(String(b.url || "")) ? b.url : null };
+  });
+}

@@ -68,6 +68,8 @@ console.log("Shop app");
   check(require("../tools/build-app.js").buildKit() === fs.readFileSync(path.join(ROOT, "kit/index.html"), "utf8"), "kit/index.html is up to date (run: node tools/build-app.js)");
   check(require("../tools/build-app.js").buildProtect() === fs.readFileSync(path.join(ROOT, "protect/index.html"), "utf8"), "protect/index.html is up to date (run: node tools/build-app.js)");
   check(require("../tools/build-app.js").buildRegister() === fs.readFileSync(path.join(ROOT, "register/index.html"), "utf8"), "register/index.html is up to date (run: node tools/build-app.js)");
+  check(require("../tools/build-app.js").buildLock() === fs.readFileSync(path.join(ROOT, "lock/index.html"), "utf8"), "lock/index.html is up to date (run: node tools/build-app.js)");
+  check(require("../tools/build-app.js").buildRide() === fs.readFileSync(path.join(ROOT, "ride/index.html"), "utf8"), "ride/index.html is up to date (run: node tools/build-app.js)");
   { const cp = fs.readFileSync(path.join(ROOT, "check/index.html"), "utf8");
     check(!/noindex/.test(cp) && !/<script[^>]+src=/.test(cp) && !/sb_secret_|service_role/.test(cp), "check page: findable by search engines, no secret keys"); }
   { const pp = fs.readFileSync(path.join(ROOT, "p/index.html"), "utf8");

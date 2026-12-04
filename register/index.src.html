@@ -162,6 +162,7 @@ button.go:disabled{opacity:.6}.err{background:#FFF1F1;border:1px solid #F3C2C2;c
       window.scrollTo(0, 0);
       main.innerHTML = '<div class="done"><p class="shop">' + esc(r.shop) + '</p><h1>Kit activated ✓</h1>' +
         '<h2 style="font-size:18px;margin-top:18px">What happens next</h2><ol class="steps2"><li>' + esc(r.shop) + ' sets up your bike\'s record (usually within a day).</li><li>Put the big sticker on the frame, the small one somewhere hidden, and the helmet sticker on your helmet.</li><li>Scan the big sticker any time. Once it shows your bike, you\'re protected.</li></ol>' +
+        '<a class="go" style="display:block;text-align:center;text-decoration:none;margin:16px 0" href="/lock/?c=' + encodeURIComponent(kit) + '">Last step: save your Crash ID lock screen →</a>' +
         '<p>Questions or a typo? ' + (r.shop_phone ? "Call or text " + tel(r.shop_phone) + "." : "Contact the shop.") + '</p><p class="fine">If the bike is ever stolen: call the police, then the shop, the same day.</p></div>';
     };
     if (demoKit) showKit({ status: "activate", shop: "Sample Bike Shop", shop_phone: "(555) 010-0199" });

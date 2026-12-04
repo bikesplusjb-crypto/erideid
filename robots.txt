@@ -4,5 +4,7 @@ Disallow: /app/
 Disallow: /approve/
 Disallow: /p/
 Disallow: /register/
+Disallow: /ride/
+Disallow: /lock/
 
 Sitemap: https://erideid.com/sitemap.xml

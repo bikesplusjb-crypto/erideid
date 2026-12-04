@@ -31,6 +31,7 @@ button:disabled{opacity:.6}
 a{color:#0E7C70}
 .crash{border:2px solid #E5484D}.crash h2{color:#B91C1C;font-size:22px}.crash ol{margin:0 0 10px;padding-left:20px}
 .callbtn{display:block;text-align:center;background:#E5484D;color:#fff;font-weight:800;font-size:19px;text-decoration:none;padding:16px;border-radius:12px}
+.locbtn{display:block;width:100%;margin-top:12px;font:inherit;font-weight:700;font-size:17px;padding:13px;border-radius:12px;border:2px solid #B91C1C;background:#fff;color:#B91C1C;cursor:pointer}.locbtn:disabled{opacity:.6}
 .crashnote{margin:12px 0 0;padding:10px;background:#FFF1F1;border-radius:8px;font-size:15px}
 .samplebar{background:#0B1B2B;color:#fff;text-align:center;font-size:13px;font-weight:700;padding:8px;border-radius:10px;margin-bottom:12px}.samplebar a{color:#C6F432}
 .sample{background:#F2FBF9}
@@ -47,6 +48,7 @@ a{color:#0E7C70}
   var main = document.getElementById("main");
   var params = new URLSearchParams(location.search);
   var code = (params.get("c") || "").trim().toUpperCase();
+  var FAMILY_ALERTS = false; // ride check-ins + crash alerts to the owner: built (sql/035), switched off until the owner says go
   function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function rpc(name, args) {
     return fetch(CFG.url + "/rest/v1/rpc/" + name, { method: "POST", headers: { "apikey": CFG.key, "Authorization": "Bearer " + CFG.key, "Content-Type": "application/json" }, body: JSON.stringify(args) })
@@ -104,8 +106,32 @@ a{color:#0E7C70}
     return '<div class="card crash" role="region" aria-label="Emergency"><h2>🚑 Rider hurt?</h2><ol><li><b>Call 911 first.</b></li><li>Then call the rider\'s emergency contact:</li></ol>' +
       '<a class="callbtn" href="tel:' + esc(digits) + '">📞 Call ' + esc(c.name) + (c.relation ? " (" + esc(c.relation) + ")" : "") + "</a>" +
       '<div class="small" style="text-align:center;margin-top:6px">' + esc(c.phone) + "</div>" +
-      (c.note ? '<p class="crashnote"><b>Rider note:</b> ' + esc(c.note) + "</p>" : "") + "</div>";
+      (FAMILY_ALERTS ? '<button type="button" class="locbtn" id="sharelocbtn">📍 Send my location to their family</button><div class="small" id="locout" style="text-align:center"></div>' : "") +
+      (c.note ? '<p class="crashnote"><b>Rider note:</b> ' + esc(c.note) + "</p>" : "") +
+      '<p class="small" style="margin:10px 0 0;text-align:center">Your bike? <a href="/lock/?c=' + encodeURIComponent(code || "EBP-SAMPLE0001") + '">Save a Crash ID lock-screen picture</a></p></div>';
   }
+  function crashAlert(action, pos) {
+    if (!FAMILY_ALERTS || !code || demo) return Promise.resolve(true);
+    var cc = pos && pos.coords;
+    return fetch(CFG.url + "/rest/v1/rpc/public_crash_scan", { method: "POST", headers: { "apikey": CFG.key, "Authorization": "Bearer " + CFG.key, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_code: code, p_action: action, p_lat: cc ? cc.latitude : null, p_lng: cc ? cc.longitude : null, p_accuracy: cc ? Math.round(cc.accuracy) : null }), keepalive: true })
+      .then(function (r) { return r.json(); }).then(function (r) {
+        if (!r || !r.ok) return false;
+        return fetch(CFG.url + "/functions/v1/alerts", { method: "POST", headers: { "apikey": CFG.key, "Authorization": "Bearer " + CFG.key, "Content-Type": "application/json" }, body: JSON.stringify({ kind: "rider_alert", scan_id: r.scan }), keepalive: true }).then(function () { return true; }, function () { return true; });
+      }).catch(function () { return false; });
+  }
+  document.addEventListener("click", function (e) {
+    var call = e.target.closest && e.target.closest(".crash .callbtn");
+    if (call) { crashAlert("call"); return; }
+    var lb = e.target.closest && e.target.closest("#sharelocbtn");
+    if (!lb) return;
+    var lo = document.getElementById("locout");
+    if (!navigator.geolocation) { lo.textContent = "This phone can't share location. Please call instead."; return; }
+    lb.disabled = true; lo.textContent = "Getting your location…";
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      crashAlert("location", pos).then(function (ok) { lo.textContent = ok ? "✓ Sent. Their family has your location. Please stay with the rider and call 911 if needed." : "Couldn't send. Please call instead."; lb.disabled = false; });
+    }, function () { lo.textContent = "Location was blocked. Please call instead."; lb.disabled = false; }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
+  });
   function render(b) {
     if (b.status === "unknown") {
       main.innerHTML = '<div class="card"><h1>Sticker not found</h1><p>This passport code isn\'t registered with eRideID' + (code ? " (" + esc(code) + ")" : "") + ".</p><p class=\"small muted\">Check the code printed under the QR code. If you're buying a used bike and its sticker isn't found or looks tampered with, ask the seller for proof of ownership.</p></div>";

@@ -52,7 +52,7 @@ footer{text-align:center;font-size:14px;color:var(--muted);padding:0 18px 30px}f
 <header><div class="wrap"><a class="logo" href="/"><img src="/favicon.svg" alt="">eRideID</a><a class="shops" href="/">For bike shops →</a></div></header>
 <main class="wrap">
   <h1>Is this e-bike stolen?</h1>
-  <p class="lead">Buying a used e-bike or e-scooter? Check it for free before you hand over any money. No account needed.</p>
+  <p class="lead">Buying a used e-bike or e-scooter? Check it for free before you hand over any money: we search eRideID shops and Bike Index, the national stolen-bike registry. No account needed.</p>
 
   <form class="card" id="f" novalidate>
     <label for="q">eRideID sticker code or frame serial number</label>
@@ -79,7 +79,7 @@ footer{text-align:center;font-size:14px;color:var(--muted);padding:0 18px 30px}f
     <a href="/">See eRideID for shops</a>
   </div>
 </main>
-<footer><a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a> · This check only knows about bikes reported stolen through eRideID shops. "Not reported" doesn't prove a bike isn't stolen.</footer>
+<footer><a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a> · This check searches bikes reported stolen through eRideID shops and on <a href="https://bikeindex.org" target="_blank" rel="noopener">Bike Index</a>. "Not reported" doesn't prove a bike isn't stolen.</footer>
 <script>
 (function () {
 <!--CONFIG-->
@@ -96,17 +96,38 @@ footer{text-align:center;font-size:14px;color:var(--muted);padding:0 18px 30px}f
       ". <b>Don't buy it,</b> and don't confront the seller. Walk away and tell the police.</p><div class=\"kv\"><div>Vehicle</div><div><b>" + esc(m.vehicle) + "</b>" + (m.year ? " (" + esc(m.year) + ")" : "") + "</div>" +
       (m.color ? "<div>Colour</div><div>" + esc(m.color) + "</div>" : "") + "<div>Reported by</div><div>" + esc(m.shop) + (m.shop_phone ? " · " + tel(m.shop_phone) : "") + "</div></div></div>";
   }
+  function norm(x) { return String(x || "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1").replace(/S/g, "5"); }
+  function bikeIndex(serial) {
+    return fetch(CFG.url + "/functions/v1/alerts", { method: "POST", headers: { "apikey": CFG.key, "Authorization": "Bearer " + CFG.key, "Content-Type": "application/json" }, body: JSON.stringify({ kind: "bikeindex", serial: serial }) })
+      .then(function (r) { return r.json(); }).then(function (j) { return j && j.ok ? j : { ok: false, matches: [] }; }, function () { return { ok: false, matches: [] }; });
+  }
+  function biCard(m) {
+    return '<div class="res stolen" role="alert"><h2>⚠ Reported stolen on Bike Index</h2><p>This serial matches a bike reported stolen on <b>Bike Index</b>, the national stolen-bike registry' + (m.date_stolen ? ", on <b>" + esc(day(m.date_stolen + "T12:00:00")) + "</b>" : "") + ". <b>Don't buy it,</b> and don't confront the seller. Walk away and tell the police.</p>" +
+      '<div class="kv"><div>Bike</div><div><b>' + esc(m.title) + "</b></div><div>Serial</div><div>" + esc(m.serial) + "</div>" + (m.colors ? "<div>Colour</div><div>" + esc(m.colors) + "</div>" : "") + (m.location ? "<div>Stolen in</div><div>" + esc(m.location) + "</div>" : "") + "</div>" +
+      (m.url ? '<p style="margin:10px 0 0"><a href="' + esc(m.url) + '" target="_blank" rel="noopener">See it on Bike Index (contact the owner) →</a></p>' : "") + "</div>";
+  }
   function check(raw) {
     var v = (raw || "").trim().toUpperCase(), m = v.match(/EBP-[0-9A-F]{10}/);
     if (m) { location.href = "/p/?c=" + m[0]; return; }
     var clean = v.replace(/[^A-Z0-9]/g, "");
     if (clean.length < 5) { out.innerHTML = '<div class="res warn"><h2>Check the number</h2><p>Type the full serial number (at least 5 letters or numbers) or the EBP- sticker code.</p></div>'; return; }
     var btn = f.querySelector("button"); btn.disabled = true; out.innerHTML = '<div class="card">Checking…</div>';
+    var bi = bikeIndex(v);
     rpc("public_stolen_serial", { p_serial: v }).then(function (r) {
-      if (r.status === "stolen") out.innerHTML = r.matches.map(stolenCard).join("");
-      else if (r.status === "clear") out.innerHTML = '<div class="res clear"><h2>Not reported stolen with eRideID</h2><p>Serial <b>' + esc(v) + "</b> hasn't been reported stolen through an eRideID shop. That's a good sign, but it isn't proof: also ask for a receipt, and follow the tips below.</p></div>";
-      else if (r.status === "busy") out.innerHTML = '<div class="res warn"><h2>Lots of checks right now</h2><p>Please try again in a minute.</p></div>';
-      else out.innerHTML = '<div class="res warn"><h2>Check the number</h2><p>That doesn\'t look like a serial number. Type it exactly as stamped on the frame.</p></div>';
+      if (r.status === "busy") { out.innerHTML = '<div class="res warn"><h2>Lots of checks right now</h2><p>Please try again in a minute.</p></div>'; return; }
+      if (r.status !== "stolen" && r.status !== "clear") { out.innerHTML = '<div class="res warn"><h2>Check the number</h2><p>That doesn\'t look like a serial number. Type it exactly as stamped on the frame.</p></div>'; return; }
+      out.innerHTML = '<div class="card">Checking eRideID ✓ · checking Bike Index…</div>';
+      return bi.then(function (x) {
+        var exact = (x.matches || []).filter(function (m) { return m.stolen && norm(m.serial) === norm(v); });
+        var html = "";
+        if (r.status === "stolen") html += r.matches.map(stolenCard).join("");
+        html += exact.map(biCard).join("");
+        if (r.status === "clear" && !exact.length) html += '<div class="res clear"><h2>Not reported stolen</h2><p>Serial <b>' + esc(v) + "</b> isn't reported stolen with eRideID shops" + (x.ok ? " or on Bike Index (over a million bikes)" : "") + ". That's a good sign, but it isn't proof: also ask for a receipt, and follow the tips below.</p>" +
+          (x.ok ? "" : '<p class="small">Bike Index didn\'t answer just now. <a href="https://bikeindex.org/search/registrations?serial=' + encodeURIComponent(v) + '&stolenness=stolen" target="_blank" rel="noopener">Check Bike Index yourself</a>.</p>') + "</div>";
+        var near = (x.matches || []).filter(function (m) { return m.stolen && norm(m.serial) !== norm(v); });
+        if (near.length) html += '<div class="res warn"><h2>Similar serials reported stolen on Bike Index</h2><p>Not an exact match, but check the frame carefully (0 vs O, 5 vs S):</p><ul>' + near.map(function (m) { return "<li>" + esc(m.title) + " · <b>" + esc(m.serial) + "</b>" + (m.url ? ' · <a href="' + esc(m.url) + '" target="_blank" rel="noopener">view</a>' : "") + "</li>"; }).join("") + "</ul></div>";
+        out.innerHTML = html;
+      });
     }).catch(function () { out.innerHTML = '<div class="res warn"><h2>Couldn\'t check right now</h2><p>Check your internet connection and try again.</p></div>'; })
       .then(function () { btn.disabled = false; });
   }

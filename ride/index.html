@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<!-- Built by tools/build-app.js from ride/index.src.html -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ride check-in</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Check in">
+<meta name="theme-color" content="#0B1B2B">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/app/icon-180.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;color:#0B1B2B;background:#F6F8FA;line-height:1.45;font-size:17px}
+header{background:#0B1B2B;color:#fff;padding:calc(14px + env(safe-area-inset-top)) 18px 14px}
+header b{font-size:20px}header div{color:#9FB0C0;font-size:15px}
+main{max-width:480px;margin:0 auto;padding:20px 18px 40px}
+.big{display:flex;align-items:center;gap:16px;width:100%;font:inherit;font-weight:800;font-size:24px;border:0;border-radius:18px;padding:22px 22px;margin-bottom:14px;cursor:pointer;color:#0B1B2B;text-align:left}
+.big span{font-size:34px;line-height:1}
+.big small{display:block;font-weight:500;font-size:15px;opacity:.8}
+.leave{background:#2CC9B9}.arrive{background:#FFD25E}.ok{background:#fff;border:2px solid #C9D2DA!important}
+.big:disabled{opacity:.55}
+.msg{border-radius:14px;padding:14px 16px;margin-bottom:14px;font-weight:600}
+.msg.good{background:#E6F7F4;border:1px solid #9FE3D9}.msg.bad{background:#FFF1F1;border:1px solid #F3B4B4}
+label{display:flex;gap:10px;align-items:center;font-size:16px;margin:4px 0 18px}
+input[type=checkbox]{width:24px;height:24px}
+.card{background:#fff;border:1px solid #E2E7EC;border-radius:14px;padding:14px 16px;margin-top:10px;font-size:15px}
+.card h2{font-size:17px;margin:0 0 6px}
+.card ol{margin:0;padding-left:20px}
+</style>
+</head>
+<body>
+<header><b>🚲 Ride check-in</b><div id="sub">Loading…</div></header>
+<main id="m">
+  <div id="out" role="status" aria-live="polite"></div>
+  <button class="big leave" data-a="leave" type="button"><span aria-hidden="true">🚲</span><div>Leaving<small>Tell them you're heading out</small></div></button>
+  <button class="big arrive" data-a="arrive" type="button"><span aria-hidden="true">📍</span><div>Arrived<small>Tell them you got there safe</small></div></button>
+  <button class="big ok" data-a="ok" type="button"><span aria-hidden="true">👍</span><div>I'm OK<small>A quick "all good"</small></div></button>
+  <label><input type="checkbox" id="loc" checked> Send my location with it</label>
+  <div class="card" id="install"><h2>Put this on your home screen</h2>
+    <ol><li><b>iPhone:</b> tap <b>Share</b> (square with arrow) → <b>Add to Home Screen</b>.</li><li><b>Android:</b> tap <b>⋮</b> → <b>Add to Home screen</b>.</li></ol>
+    <p style="margin:8px 0 0">Then it's one tap every ride. Keep this link private: anyone with it can check in for you.</p></div>
+</main>
+<script>
+(function () {
+  var CFG = {"url":"https://yiodudlwihtaogvfrlvh.supabase.co","key":"sb_publishable_epVX9fJfWW4vfmsOwgpsiw_ghVD9UHo"};
+  var t = (new URLSearchParams(location.search).get("t") || "").toLowerCase();
+  var out = document.getElementById("out"), sub = document.getElementById("sub"), m = document.getElementById("m");
+  var btns = Array.prototype.slice.call(document.querySelectorAll(".big"));
+  function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function rpc(n, a) { return fetch(CFG.url + "/rest/v1/rpc/" + n, { method: "POST", headers: { "apikey": CFG.key, "Authorization": "Bearer " + CFG.key, "Content-Type": "application/json" }, body: JSON.stringify(a) }).then(function (r) { return r.json(); }); }
+  if (window.navigator.standalone || matchMedia("(display-mode: standalone)").matches) document.getElementById("install").style.display = "none";
+  try { var pl = localStorage.getItem("ebp.ride.loc"); if (pl === "0") document.getElementById("loc").checked = false; } catch (e) {}
+  document.getElementById("loc").onchange = function () { try { localStorage.setItem("ebp.ride.loc", this.checked ? "1" : "0"); } catch (e) {} };
+  if (!/^[0-9a-f]{40}$/.test(t)) { m.innerHTML = "<h1>Link not found</h1><p>Ask the shop or your parent for your ride check-in link.</p>"; sub.textContent = ""; return; }
+  rpc("public_checkin_info", { p_token: t }).then(function (i) {
+    if (!i || !i.ok) { m.innerHTML = "<h1>This link doesn't work anymore</h1><p>It may have been replaced. Ask for a new ride check-in link.</p>"; sub.textContent = ""; return; }
+    sub.textContent = i.bike + " · " + i.shop;
+    if (!i.has_email) out.innerHTML = '<div class="msg bad">No email is on file for this bike yet, so check-ins are saved but nobody is told. Ask ' + esc(i.shop) + " to add one.</div>";
+  }).catch(function () { sub.textContent = "Offline? Check your connection."; });
+  var words = { leave: "Leaving", arrive: "Arrived", ok: "I'm OK" };
+  function send(a, pos) {
+    var c = pos && pos.coords;
+    return rpc("public_checkin", { p_token: t, p_action: a, p_lat: c ? c.latitude : null, p_lng: c ? c.longitude : null, p_accuracy: c ? Math.round(c.accuracy) : null }).then(function (r) {
+      if (!r || !r.ok) throw new Error(r && r.busy ? "Too many check-ins this hour. Try again later." : "Couldn't send. Try again.");
+      return fetch(CFG.url + "/functions/v1/alerts", { method: "POST", headers: { "apikey": CFG.key, "Authorization": "Bearer " + CFG.key, "Content-Type": "application/json" }, body: JSON.stringify({ kind: "rider_alert", scan_id: r.scan }), keepalive: true }).catch(function () {}).then(function () { return c; });
+    });
+  }
+  btns.forEach(function (b) {
+    b.onclick = function () {
+      var a = b.getAttribute("data-a"); btns.forEach(function (x) { x.disabled = true; });
+      out.innerHTML = '<div class="msg">Sending…</div>';
+      var go = function (pos) {
+        send(a, pos).then(function (c) {
+          var tm = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+          out.innerHTML = '<div class="msg good">✓ "' + words[a] + '" sent at ' + tm + (c ? " with your location." : ".") + "</div>";
+        }).catch(function (e) { out.innerHTML = '<div class="msg bad">' + esc(e.message) + "</div>"; })
+          .then(function () { btns.forEach(function (x) { x.disabled = false; }); });
+      };
+      if (document.getElementById("loc").checked && navigator.geolocation) navigator.geolocation.getCurrentPosition(go, function () { go(null); }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+      else go(null);
+    };
+  });
+})();
+</script>
+</body>
+</html>
