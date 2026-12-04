@@ -753,13 +753,13 @@
   function kitPageCard(owner) {
     var sh = S.shop, offers = Array.isArray(sh.kit_offers) ? sh.kit_offers : [];
     var guess = String(sh.name || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
-    if (!offers.length) offers = [{ label: "1 year", price: Number(sh.protection_price || 24.95), months: 12, url: "" }, { label: "2 years", price: "", months: 24, url: "" }];
+    if (!offers.length) { var dm = Number(sh.protection_months || 24); offers = [{ label: dm % 12 === 0 ? (dm / 12) + (dm === 12 ? " year" : " years") : dm + " months", price: Number(sh.protection_price || 24.95), months: dm, url: "" }]; }
     var dis = owner ? "" : " disabled";
     var row = function (o, i) {
       o = o || {};
       return '<div class="kitrow"><div class="grid3"><div><label>Offer ' + (i + 1) + ' name</label><input name="label' + i + '" maxlength="40" value="' + esc(o.label || "") + '" placeholder="' + ["1 year", "2 years", "e.g. 3 years"][i] + '"' + dis + '></div>' +
         '<div><label>Price ($)</label><input name="price' + i + '" inputmode="decimal" value="' + esc(o.price === "" || o.price == null ? "" : Number(o.price).toFixed(2)) + '"' + dis + '></div>' +
-        '<div><label>Months</label><input name="months' + i + '" inputmode="numeric" value="' + esc(o.price === "" && !o.url ? (i === 1 ? 24 : "") : (o.months || "")) + '"' + dis + '></div></div>' +
+        '<div><label>Months</label><input name="months' + i + '" inputmode="numeric" value="' + esc(o.months || "") + '"' + dis + '></div></div>' +
         '<label>Checkout link (Square, Stripe or PayPal)</label><input name="url' + i + '" type="url" maxlength="500" value="' + esc(o.url || "") + '" placeholder="https://square.link/u/…"' + dis + '></div>';
     };
     var live = sh.kit_enabled && sh.kit_slug, link = live ? KIT_URL + encodeURIComponent(sh.kit_slug) : "";
@@ -1097,8 +1097,8 @@
       '<form data-form="joinshop" class="row" style="justify-content:flex-start;align-items:flex-end"><div style="flex:1 1 180px"><label for="jc2">Join another shop</label><input id="jc2" name="code" maxlength="12" placeholder="12-character code" autocomplete="off" required></div><button class="btn ghost" type="submit">Join</button></form>' +
       '<p><button class="btn ghost small" data-action="demo">Open a new demo shop</button> <span class="small muted">Practice data, kept apart from real shops.</span></p></div></div>' +
       '<div class="card"><h2>Account</h2><p>Signed in as <b>' + esc(S.user.email) + '</b></p><button class="btn ghost" data-action="signout">Sign out</button></div>' +
-      '<div class="card"><h2>Not in this build</h2><ul class="small"><li>Customer-facing passport pages and QR sharing: not built yet. QR labels work inside this app only.</li>' +
-      "<li>Real customer approvals, e-signatures, texts and emails: not built. Approvals are staff-recorded pilot entries.</li><li>Photos and file uploads, billing and payments.</li></ul></div>";
+      '<div class="card"><h2>Coming later</h2><ul class="small"><li>Text messages to customers: waiting on carrier approval. Email works now.</li>' +
+      "<li>Customers approving estimates themselves online: for now, staff record the customer's OK on the estimate.</li><li>Photos and file uploads on tickets.</li></ul></div>";
   }
 
   function notFound() { return '<div class="card"><h1>Not found</h1><p>That record isn\'t in this shop, or it was moved.</p><a class="btn" href="#/dashboard">Dashboard</a></div>'; }
