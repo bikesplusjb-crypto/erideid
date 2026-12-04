@@ -789,6 +789,17 @@
   }
   // Settings: the shop's public kit page on erideid.com (customers buy a kit; money goes to the shop's own checkout link).
   var KIT_URL = "https://erideid.com/kit/?s=";
+  function gearCard() {
+    return '<div class="card" id="gear"><details><summary><b>🖨 What to buy for stickers</b> <span class="small muted">· printer, ribbon and labels that work with eRideID</span></summary>' +
+      '<table class="kv2" style="margin-top:8px">' +
+      '<tr><th>Label printer</th><td><b>Zebra GX430t</b> (300 dpi, <b>thermal transfer</b>). Refurbished is fine. The ZD421t, ZD220t or TSC TE200 also work.</td></tr>' +
+      '<tr><th>Ribbon</th><td><b>Zebra 5095 resin</b>, part <span class="mono">05095GS06407</span> (2.52″ × 242′, ½″ core). Must say <b>resin</b>, not wax.</td></tr>' +
+      '<tr><th>Labels</th><td><b>2″ × 1.25″ polypropylene or polyester, thermal transfer</b>, 1″ core. Paper labels peel and fade outdoors.</td></tr>' +
+      '<tr><th>Wallet card</th><td>Card stock on any regular printer, or print the wallet sticker and stick it on the back of a business card.</td></tr>' +
+      '<tr><th>Scanner</th><td>Any USB or Bluetooth barcode scanner that reads QR codes, or just use the phone camera (📷 Scan).</td></tr>' +
+      '<tr><th>Don\'t buy</th><td><b>Direct thermal</b> printers or labels (they fade in the sun), Brother/Dymo tape makers (expensive, too narrow), and app-only printers like NIIMBOT (can\'t print from eRideID).</td></tr>' +
+      '<tr><th>Testing</th><td>A 4″ × 6″ shipping-label printer works for test prints (choose "Shipping-label printer" on the print screen), but those labels fade outdoors.</td></tr></table></details></div>';
+  }
   function kitPageCard(owner) {
     var sh = S.shop, offers = Array.isArray(sh.kit_offers) ? sh.kit_offers : [];
     var guess = String(sh.name || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
@@ -931,7 +942,8 @@
       mini: "Same passport code, QR only. Hide it where a thief won't look: under the seat, inside the battery tray, under the motor cover or under the bottom bracket. If the main sticker is peeled off, this one still proves whose bike it is. Trim around the QR with scissors if you need it smaller.",
       helmet: "Goes on the back of the rider's helmet. In a crash the rider and bike can end up apart: this sticker opens the same page, with the <b>Call emergency contact</b> button" + (b.crash_public ? "" : ' <b>once you turn on Crash ID</b> on the <a href="#/bike/' + id + '">bike page</a>') + "."
     }[kind];
-    var tips = printer === "ship" ? '<p class="no-print small muted">All 4 print together on <b>one 4″ × 6″ label</b>. Cut them apart with scissors. In the print window choose your label printer, paper size <b>4 × 6 in</b>, margins <b>None</b>, scale <b>100%</b>. Shipping labels are usually heat-sensitive paper that fades in the sun: fine for testing or indoor use, not for bikes.</p>' : printer === "zebra" ? '<p class="no-print small muted">In the print window choose your Zebra, paper size <b>2 × 1.25 in</b>, margins <b>None</b>, scale <b>100%</b>. One sticker prints per label.</p>' : '<p class="no-print small muted">Prints at true size on regular paper. Use sticker paper and cut it out.</p>';
+    var buy = '<p class="no-print small muted">Not sure what printer or labels to buy? See <a href="#/settings">Settings → What to buy for stickers</a>.</p>';
+    var tips = buy + (printer === "ship" ? '<p class="no-print small muted">All 4 print together on <b>one 4″ × 6″ label</b>. Cut them apart with scissors. In the print window choose your label printer, paper size <b>4 × 6 in</b>, margins <b>None</b>, scale <b>100%</b>. Shipping labels are usually heat-sensitive paper that fades in the sun: fine for testing or indoor use, not for bikes.</p>' : printer === "zebra" ? '<p class="no-print small muted">In the print window choose your Zebra, paper size <b>2 × 1.25 in</b>, margins <b>None</b>, scale <b>100%</b>. One sticker prints per label.</p>' : '<p class="no-print small muted">Prints at true size on regular paper. Use sticker paper and cut it out.</p>');
     var code = esc(b.passport_code), html;
     var one = function (k) {
       var save = kind; kind = k;
@@ -1166,8 +1178,9 @@
       '<div class="card" id="protection"><h2>🛡 Theft Protection plans</h2><p class="small">Sell owners a plan: you install a tamper-evident sticker and a hidden backup sticker, record the bike, and report it stolen the same day if it\'s taken. Default price and term for new plans:</p>' +
         '<form data-form="protectiondefaults"><div class="grid2"><div><label for="pd-p">Price ($)</label><input id="pd-p" name="price" inputmode="decimal" value="' + esc(Number(S.shop.protection_price || 29.95).toFixed(2)) + '"' + (owner ? "" : " disabled") + '></div>' +
         '<div><label for="pd-m">Term (months)</label><input id="pd-m" name="months" inputmode="numeric" value="' + esc(S.shop.protection_months || 24) + '"' + (owner ? "" : " disabled") + "></div></div>" +
+        '<label class="inline"><input type="checkbox" name="renewal_emails"' + (S.shop.renewal_emails === false ? "" : " checked") + (owner ? "" : " disabled") + '> Email customers a renewal reminder about 30 days before their plan ends</label>' +
         (owner ? '<button class="btn" type="submit">Save</button>' : '<p class="small muted">Only the owner can change these.</p>') + "</form></div></div>" +
-      kitPageCard(owner) +
+      kitPageCard(owner) + gearCard() +
       '<div class="grid2"><div class="card"><h2>Export your data</h2><p class="small muted">CSV files open in Excel, Numbers or Google Sheets.</p>' +
       ["customers", "bikes", "tickets", "estimates", "inventory", "movements"].map(function (w) { return '<button class="btn ghost small" data-action="export" data-what="' + w + '">' + w[0].toUpperCase() + w.slice(1) + "</button>"; }).join("") +
       '</div><div class="card"><h2>Shops</h2>' + (others.length ? '<label for="sw">Switch to</label><select id="sw" data-action-change="switchshop"><option value="">Choose…</option>' + others.map(function (m) {
@@ -1622,6 +1635,7 @@
       case "protectiondefaults": return act(async function () {
         var price = Number(String(val(f, "price")).replace(/[$,\s]/g, "")), months = parseInt(val(f, "months"), 10);
         await rpc("set_protection_defaults", { p_shop: S.shop.id, p_price: price, p_months: months });
+        if (f.elements.renewal_emails) await rpc("set_renewal_emails", { p_shop: S.shop.id, p_on: !!f.elements.renewal_emails.checked });
         await reload(true); await render();
       }, "Saved.");
       case "recovered": return act(async function () {

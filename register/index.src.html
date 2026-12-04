@@ -162,6 +162,7 @@ button.go:disabled{opacity:.6}.err{background:#FFF1F1;border:1px solid #F3C2C2;c
       if (later) { ["brand", "model", "color", "serial_number", "crash_contact_name", "crash_contact_relation", "crash_contact_phone", "crash_note"].forEach(function (k) { delete p[k]; }); }
       p.is_gift = gift; delete p.who; delete p.rider_later;
       return rpc("public_kit_register", { p_slug: slug, p: p }).then(function (r) {
+        if (r.order) { try { fetch(CFG.url + "/functions/v1/alerts", { method: "POST", headers: { "apikey": CFG.key, "Authorization": "Bearer " + CFG.key, "Content-Type": "application/json" }, body: JSON.stringify({ kind: "kit_order", order_id: r.order }), keepalive: true }).catch(function () {}); } catch (e) {} }
         if (r.token) {
           var link = location.origin + "/register/?t=" + r.token;
           doneScreen(r, '<p><b>Send this private link to the rider</b> so they can add their bike details:</p><div class="linkbox"><input readonly value="' + esc(link) + '" id="lk"><button type="button" id="cpy">Copy</button>' +
