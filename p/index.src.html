@@ -28,6 +28,11 @@ button:disabled{opacity:.6}
 .muted{color:#5F6670}.small{font-size:13px}.code{font-family:ui-monospace,Menlo,monospace;font-weight:700;letter-spacing:1px}
 .loc{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
 a{color:#0E7C70}
+.crash{border:2px solid #E5484D}.crash h2{color:#B91C1C;font-size:22px}.crash ol{margin:0 0 10px;padding-left:20px}
+.callbtn{display:block;text-align:center;background:#E5484D;color:#fff;font-weight:800;font-size:19px;text-decoration:none;padding:16px;border-radius:12px}
+.crashnote{margin:12px 0 0;padding:10px;background:#FFF1F1;border-radius:8px;font-size:15px}
+.samplebar{background:#0B1B2B;color:#fff;text-align:center;font-size:13px;font-weight:700;padding:8px;border-radius:10px;margin-bottom:12px}.samplebar a{color:#C6F432}
+.sample{background:#F2FBF9}
 </style>
 </head>
 <body>
@@ -93,6 +98,13 @@ a{color:#0E7C70}
         }).catch(function (e) { out.textContent = e.message; btn.disabled = false; });
     });
   }
+  function crashCard(c) {
+    var digits = String(c.phone || "").replace(/[^0-9+]/g, "");
+    return '<div class="card crash" role="region" aria-label="Emergency"><h2>🚑 Rider hurt?</h2><ol><li><b>Call 911 first.</b></li><li>Then call the rider\'s emergency contact:</li></ol>' +
+      '<a class="callbtn" href="tel:' + esc(digits) + '">📞 Call ' + esc(c.name) + (c.relation ? " (" + esc(c.relation) + ")" : "") + "</a>" +
+      '<div class="small" style="text-align:center;margin-top:6px">' + esc(c.phone) + "</div>" +
+      (c.note ? '<p class="crashnote"><b>Rider note:</b> ' + esc(c.note) + "</p>" : "") + "</div>";
+  }
   function render(b) {
     if (b.status === "unknown") {
       main.innerHTML = '<div class="card"><h1>Sticker not found</h1><p>This passport code isn\'t registered with eRideID' + (code ? " (" + esc(code) + ")" : "") + ".</p><p class=\"small muted\">Check the code printed under the QR code. If you're buying a used bike and its sticker isn't found or looks tampered with, ask the seller for proof of ownership.</p></div>";
@@ -104,12 +116,25 @@ a{color:#0E7C70}
         "<p><b>Don't buy it.</b> If someone is selling it, walk away and tell the police.</p><p><b>Stay safe:</b> don't confront anyone or try to take it.</p></div>" +
         '<div class="card">' + details(b) + "</div>" + tipForm(b);
     } else {
-      main.innerHTML = '<div class="card ok"><h1>Registered bike ✓</h1><p>This bike has an eRideID passport. Its service history is kept by ' + esc(b.shop) + ".</p>" + details(b) +
+      main.innerHTML = (b.crash ? crashCard(b.crash) : "") + '<div class="card ok"><h1>Registered bike ✓</h1><p>This bike has an eRideID passport. Its service history is kept by ' + esc(b.shop) + ".</p>" + details(b) +
         '<p class="small muted">Buying it used? It is not reported stolen right now. Ask the seller to transfer the passport through the shop.</p></div>' + tipForm(b);
+    }
+    if (b.sample) {
+      var tf = document.getElementById("tipcard"); if (tf) tf.outerHTML = '<div class="card sample"><b>This is a sample page.</b> Real sticker pages let anyone message the shop. <a href="/">See eRideID for bike shops →</a></div>';
+      return;
     }
     wireTip(b);
   }
-  if (!/^EBP-[0-9A-F]{10}$/.test(code)) render({ status: "unknown" });
+  var demo = params.get("demo");
+  var SAMPLE = { code: "EBP-SAMPLE0001", vehicle: "Aventon Level.2", vehicle_type: "ebike", color: "Matte black", year: 2024, shop: "Sample Bike Shop", shop_phone: "(555) 010-0199", sample: true };
+  if (demo === "ok" || demo === "stolen") {
+    var d = Object.assign({}, SAMPLE);
+    if (demo === "stolen") { d.status = "stolen"; d.reported_at = new Date(Date.now() - 3 * 864e5).toISOString(); d.police_report_filed = true; }
+    else { d.status = "registered"; d.protected_until = new Date(Date.now() + 700 * 864e5).toISOString().slice(0, 10); d.crash = { name: "Maria", relation: "Wife", phone: "(555) 010-0142", note: "Allergic to penicillin." }; }
+    render(d);
+    main.insertAdjacentHTML("afterbegin", '<div class="samplebar">SAMPLE · not a real bike · <a href="?demo=' + (demo === "ok" ? "stolen" : "ok") + '">See the ' + (demo === "ok" ? "stolen" : "registered") + " version</a></div>");
+  }
+  else if (!/^EBP-[0-9A-F]{10}$/.test(code)) render({ status: "unknown" });
   else rpc("public_bike", { p_code: code }).then(render).catch(function () { main.innerHTML = '<div class="card"><h1>Couldn\'t check the sticker</h1><p>Check your internet connection and reload.</p></div>'; });
 })();
 </script>

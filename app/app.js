@@ -670,7 +670,7 @@
     return '<div class="row" style="margin-bottom:12px"><h1>' + esc(bikeName(b)) + (b.archived_at ? ' <span class="pill e-superseded">archived</span>' : "") + stolenPill(b) + protectedPill(b) + '</h1><span><a class="btn ghost" href="#/label/' + id + '">Print QR label</a><a class="btn lime" href="#/newticket?bike=' + id + '">+ New ticket</a></span></div>' +
       '<div class="card"><form data-form="editbike" data-id="' + id + '">' + bikeFields(b) + '<label>Notes</label><textarea name="notes" maxlength="2000">' + esc(b.notes || "") + "</textarea>" +
       '<button class="btn" type="submit">Save</button> <button class="btn ghost" type="button" data-action="archive" data-table="bikes" data-id="' + id + '" data-on="' + (b.archived_at ? "0" : "1") + '">' + (b.archived_at ? "Restore" : "Archive") + "</button></form></div>" +
-      protectionCard(b) + theftCard(b) +
+      protectionCard(b) + crashCard(b) + theftCard(b) +
       '<div class="card"><h2>Tech help</h2><p class="small muted">' + esc(vehicleLabel(b)) + (b.drive_system ? " · " + esc(driveName(b.drive_system)) + " motor system" : " · set the motor system above to filter error codes") + "</p>" + techLinks(b, null) + "</div>" +
       '<div class="card"><h2>Service history</h2>' + ticketTable(tickets) + "</div>";
   }
@@ -684,6 +684,19 @@
         (t.contact ? '<br><span class="small">Contact: ' + esc(t.contact) + "</span>" : "") +
         (t.lat != null && t.lng != null ? '<br><a class="small" target="_blank" rel="noopener" href="https://maps.google.com/?q=' + encodeURIComponent(t.lat + "," + t.lng) + '">📍 Open location in Maps</a>' : "") + "</li>";
     }).join("") + "</ul>";
+  }
+  // Crash ID: emergency contact shown on the sticker page (owner opts in). Hidden while the bike is reported stolen.
+  function crashCard(b) {
+    var on = !!b.crash_public;
+    return '<div class="card crash' + (on ? " on" : "") + '"><details' + (on ? "" : "") + "><summary><b>🚑 Crash ID</b> <span class=\"small muted\">· " + (on ? "on: " + esc(b.crash_contact_name || "") + (b.crash_contact_relation ? " (" + esc(b.crash_contact_relation) + ")" : "") : "add the rider's emergency contact") + "</span></summary>" +
+      '<p class="small">If the rider crashes and can\'t speak, whoever scans the sticker (police, EMTs, a passer-by) sees a <b>Call emergency contact</b> button. Put a matching <a href="#/label/' + b.id + '?size=helmet">helmet sticker</a> on their helmet too.</p>' +
+      '<form data-form="crashid" data-id="' + b.id + '"><div class="grid3"><div><label>Emergency contact name</label><input name="name" maxlength="80" value="' + esc(b.crash_contact_name || "") + '" placeholder="e.g. Maria"></div>' +
+      '<div><label>Relationship</label><input name="relation" maxlength="40" value="' + esc(b.crash_contact_relation || "") + '" placeholder="e.g. Wife, Dad"></div>' +
+      '<div><label>Their phone</label><input name="phone" type="tel" maxlength="40" value="' + esc(b.crash_contact_phone || "") + '"></div></div>' +
+      '<label>Rider note for first responders (optional)</label><input name="note" maxlength="200" value="' + esc(b.crash_note || "") + '" placeholder="e.g. Allergic to penicillin. Only add what the rider wants anyone to see.">' +
+      '<label class="inline"><input type="checkbox" name="public"' + (on ? " checked" : "") + '> The owner agreed: show this to anyone who scans the sticker</label>' +
+      '<p class="small muted">Anyone who scans the sticker can see this, so ask the owner first. It\'s hidden automatically if the bike is reported stolen.</p>' +
+      '<button class="btn" type="submit">Save Crash ID</button></form></details></div>';
   }
   function protectionCard(b) {
     var cur = activePlan(b.id), all = plansOf(b.id), t = today(), owner = S.role === "owner";
@@ -832,15 +845,25 @@
 
   function vLabel(id, q) {
     var b = bikeById(id); if (!b) return notFound();
+    if (q && q.size === "helmet") return vHelmetLabel(b);
     var mini = q && q.size === "mini", url = PASSPORT_URL + encodeURIComponent(b.passport_code), svg = "";
     if (window.qrcode) { var qr = window.qrcode(0, "M"); qr.addData(url); qr.make(); svg = qr.createSvgTag({ cellSize: 5, margin: mini ? 1 : 2, scalable: true }); }
     var tabs = '<div class="row no-print" style="justify-content:flex-start;margin-bottom:8px"><a class="btn' + (mini ? " ghost" : "") + ' small" href="#/label/' + id + '">Main sticker</a>' +
-      '<a class="btn' + (mini ? "" : " ghost") + ' small" href="#/label/' + id + '?size=mini">Hidden mini sticker</a></div>';
+      '<a class="btn' + (mini ? "" : " ghost") + ' small" href="#/label/' + id + '?size=mini">Hidden mini sticker</a><a class="btn ghost small" href="#/label/' + id + '?size=helmet">Helmet sticker</a></div>';
     var help = mini ? '<p class="no-print muted small">A small QR-only sticker with the same passport code. Hide it where a thief won\'t look: under the seat, inside the battery tray, under the motor cover or inside the frame tube near the bottom bracket. If the main sticker is peeled off, this one still proves whose bike it is. Print it at 0.75–1 inch.</p>'
       : '<p class="no-print muted small">Put it where it\'s seen (top tube or seat tube). Anyone can scan it with a phone camera: they see the bike is registered, or a red STOLEN warning if it\'s been reported, and can message your shop. Owner details are never shown. Use tamper-evident (void) label stock if you can.</p>';
     var label = mini ? '<div class="label mini"><div class="qr">' + (svg || "") + '</div><div class="code">' + esc(b.passport_code) + "</div></div>"
       : '<div class="label"><div class="lbrand">eRideID · REGISTERED</div><div style="width:1.6in;margin:0 auto">' + (svg || '<p class="banner err">QR library did not load.</p>') + '</div><div class="code">' + esc(b.passport_code) + '</div><div class="small">Stolen bikes are reported · scan to check</div><div class="small">' + esc(S.shop.name) + "</div></div>";
     return '<div class="row no-print" style="margin-bottom:12px"><h1>QR label</h1><span><button class="btn lime" data-action="print">Print label</button><a class="btn ghost" href="#/bike/' + id + '">Back to bike</a></span></div>' + tabs + help + label;
+  }
+
+  function vHelmetLabel(b) {
+    var id = b.id, url = PASSPORT_URL + encodeURIComponent(b.passport_code), svg = "";
+    if (window.qrcode) { var qr = window.qrcode(0, "M"); qr.addData(url); qr.make(); svg = qr.createSvgTag({ cellSize: 5, margin: 1, scalable: true }); }
+    var tabs = '<div class="row no-print" style="justify-content:flex-start;margin-bottom:8px"><a class="btn ghost small" href="#/label/' + id + '">Main sticker</a><a class="btn ghost small" href="#/label/' + id + '?size=mini">Hidden mini sticker</a><a class="btn small" href="#/label/' + id + '?size=helmet">Helmet sticker</a></div>';
+    var help = '<p class="no-print muted small">Goes on the back of the rider\'s helmet. In a crash the rider and bike can end up apart: this sticker opens the same page, with the <b>Call emergency contact</b> button' + (b.crash_public ? "" : ' <b>once you turn on Crash ID</b> on the <a href="#/bike/' + id + '">bike page</a>') + '.</p>';
+    var label = '<div class="label helmet"><div class="hl-top">IN A CRASH?<br>SCAN ME</div><div style="width:1.1in;margin:0 auto">' + (svg || '<p class="banner err">QR library did not load.</p>') + '</div><div class="code">' + esc(b.passport_code) + "</div></div>";
+    return '<div class="row no-print" style="margin-bottom:12px"><h1>Helmet sticker</h1><span><button class="btn lime" data-action="print">Print label</button><a class="btn ghost" href="#/bike/' + id + '">Back to bike</a></span></div>' + tabs + help + label;
   }
 
   /* ----- inventory ----- */
@@ -1465,6 +1488,12 @@
         var pid = await rpc("sell_protection", { p_bike: id, p_price: price, p_months: months, p_hidden: !!(f.elements.hidden && f.elements.hidden.checked), p_marks: val(f, "marks") || null, p_start: today(), p_owner_install: !!(f.elements.kit && f.elements.kit.checked) });
         await reload(); location.hash = "#/certificate/" + pid;
       }, "Plan recorded. Print the certificate for the customer.");
+      case "crashid": return act(async function () {
+        var row = { crash_contact_name: val(f, "name") || null, crash_contact_relation: val(f, "relation") || null, crash_contact_phone: val(f, "phone") || null, crash_note: val(f, "note") || null, crash_public: !!f.elements.public.checked };
+        if (row.crash_contact_phone && String(row.crash_contact_phone).replace(/\D/g, "").length < 7) throw new Error("Enter the emergency contact's full phone number.");
+        if (row.crash_public && !(row.crash_contact_name && row.crash_contact_phone)) throw new Error("Add the contact's name and phone first.");
+        await run(sb.from("bikes").update(row).eq("id", id)); await refresh();
+      }, "Crash ID saved.");
       case "kitpage": return act(async function () {
         var offers = [0, 1, 2].map(function (i) {
           var pr = String(val(f, "price" + i) || "").replace(/[$,\s]/g, ""), mo = String(val(f, "months" + i) || "").trim(), url = String(val(f, "url" + i) || "").trim(), lb = String(val(f, "label" + i) || "").trim();
