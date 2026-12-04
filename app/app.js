@@ -806,10 +806,11 @@
     return '<div class="row no-print" style="margin-bottom:12px"><h1>Install sheet</h1><span><button class="btn lime" data-action="print">Print</button><a class="btn ghost" href="#/certificate/' + p.id + '">Certificate</a><a class="btn ghost" href="#/bike/' + b.id + '">Back to bike</a></span></div>' +
       '<p class="no-print muted small">Put this in the envelope with the 2 stickers, the wallet card and the certificate.</p>' +
       '<div class="isheet"><div class="cert-head"><div><div class="cert-shop">' + shop + "</div>" + (phone ? '<div class="small">' + phone + "</div>" : "") + '</div><div class="cert-title">Your Theft Protection kit<br><span>' + esc(p.certificate_no) + " · " + esc(b.passport_code) + "</span></div></div>" +
-      "<p>" + (c.name ? "Hi " + esc(c.name.split(" ")[0]) + ", y" : "Y") + "our " + esc(bike) + " is registered with eRideID and protected until <b>" + esc(dayLabel(p.ends_on)) + "</b>. Put both stickers on today: they only help if they're on the bike.</p>" +
+      "<p>" + (c.name ? "Hi " + esc(c.name.split(" ")[0]) + ", y" : "Y") + "our " + esc(bike) + " is registered with eRideID and protected until <b>" + esc(dayLabel(p.ends_on)) + "</b>. Put the stickers on today: they only help if they're on.</p>" +
       '<ol class="isteps"><li><b>Clean the spot.</b> Wipe it with rubbing alcohol and let it dry. Stickers don\'t stick to dirt, wax or wet paint. Best between 50°F and 100°F.</li>' +
       "<li><b>Big sticker: where it's seen.</b> On the top tube or seat tube, on a flat smooth area away from cables. Press hard from the middle out for 30 seconds. It's a warning to thieves and lets anyone scan it.</li>" +
       "<li><b>Small sticker: hidden.</b> Somewhere a thief won't look: under the seat, inside the battery tray, under the motor cover or under the bottom bracket. If the big sticker is peeled off, this one still proves it's your bike.</li>" +
+      "<li><b>Helmet sticker (if included): on the back of the helmet.</b> In a crash it opens the same page" + (b.crash_public ? ", with a button to call " + esc(b.crash_contact_name || "your emergency contact") : ". Want a \"Call my emergency contact\" button on it? Text us who to call") + ".</li>" +
       "<li><b>Scan it.</b> Point your phone camera at the big sticker. You should see your bike's page with \"Registered\" and \"Theft Protection\".</li>" +
       (need.length ? "<li><b>Send us your bike's " + need.join(" and ") + ".</b> Text a photo of the serial number (usually stamped under the bottom bracket, where the pedals meet) " + (phone ? "to <b>" + phone + "</b>" : "to " + shop) + ". It's what police use to match a bike to its owner.</li>" : "") + "</ol>" +
       '<div class="cert-how"><b>If your bike is stolen:</b> 1) Call the police and get a report number. 2) Call ' + shop + (phone ? " at " + phone : "") + " the same day. We mark it stolen: anyone who scans its sticker sees a REPORTED STOLEN warning, and every eRideID shop is alerted if it comes in.</div>" +
@@ -843,27 +844,48 @@
       '<a class="btn ghost small" href="#/library' + q() + '">Tech library</a></div>';
   }
 
+  // Label sizes. "zebra" = one 2" x 1.25" label per page (Zebra / any thermal label printer); "sheet" = regular printer.
+  function setLabelPage(css) {
+    var el = document.getElementById("lblpage");
+    if (!el) { el = document.createElement("style"); el.id = "lblpage"; document.head.appendChild(el); }
+    el.textContent = css || "";
+  }
   function vLabel(id, q) {
     var b = bikeById(id); if (!b) return notFound();
-    if (q && q.size === "helmet") return vHelmetLabel(b);
-    var mini = q && q.size === "mini", url = PASSPORT_URL + encodeURIComponent(b.passport_code), svg = "";
-    if (window.qrcode) { var qr = window.qrcode(0, "M"); qr.addData(url); qr.make(); svg = qr.createSvgTag({ cellSize: 5, margin: mini ? 1 : 2, scalable: true }); }
-    var tabs = '<div class="row no-print" style="justify-content:flex-start;margin-bottom:8px"><a class="btn' + (mini ? " ghost" : "") + ' small" href="#/label/' + id + '">Main sticker</a>' +
-      '<a class="btn' + (mini ? "" : " ghost") + ' small" href="#/label/' + id + '?size=mini">Hidden mini sticker</a><a class="btn ghost small" href="#/label/' + id + '?size=helmet">Helmet sticker</a></div>';
-    var help = mini ? '<p class="no-print muted small">A small QR-only sticker with the same passport code. Hide it where a thief won\'t look: under the seat, inside the battery tray, under the motor cover or inside the frame tube near the bottom bracket. If the main sticker is peeled off, this one still proves whose bike it is. Print it at 0.75–1 inch.</p>'
-      : '<p class="no-print muted small">Put it where it\'s seen (top tube or seat tube). Anyone can scan it with a phone camera: they see the bike is registered, or a red STOLEN warning if it\'s been reported, and can message your shop. Owner details are never shown. Use tamper-evident (void) label stock if you can.</p>';
-    var label = mini ? '<div class="label mini"><div class="qr">' + (svg || "") + '</div><div class="code">' + esc(b.passport_code) + "</div></div>"
-      : '<div class="label"><div class="lbrand">eRideID · REGISTERED</div><div style="width:1.6in;margin:0 auto">' + (svg || '<p class="banner err">QR library did not load.</p>') + '</div><div class="code">' + esc(b.passport_code) + '</div><div class="small">Stolen bikes are reported · scan to check</div><div class="small">' + esc(S.shop.name) + "</div></div>";
-    return '<div class="row no-print" style="margin-bottom:12px"><h1>QR label</h1><span><button class="btn lime" data-action="print">Print label</button><a class="btn ghost" href="#/bike/' + id + '">Back to bike</a></span></div>' + tabs + help + label;
-  }
-
-  function vHelmetLabel(b) {
-    var id = b.id, url = PASSPORT_URL + encodeURIComponent(b.passport_code), svg = "";
+    q = q || {};
+    var kind = q.size === "mini" ? "mini" : q.size === "helmet" ? "helmet" : "main";
+    var printer = q.printer || (function () { try { return localStorage.getItem("ebp.labelPrinter"); } catch (e) { return null; } })() || "zebra";
+    if (printer !== "sheet") printer = "zebra";
+    try { localStorage.setItem("ebp.labelPrinter", printer); } catch (e) {}
+    var url = PASSPORT_URL + encodeURIComponent(b.passport_code), svg = "";
     if (window.qrcode) { var qr = window.qrcode(0, "M"); qr.addData(url); qr.make(); svg = qr.createSvgTag({ cellSize: 5, margin: 1, scalable: true }); }
-    var tabs = '<div class="row no-print" style="justify-content:flex-start;margin-bottom:8px"><a class="btn ghost small" href="#/label/' + id + '">Main sticker</a><a class="btn ghost small" href="#/label/' + id + '?size=mini">Hidden mini sticker</a><a class="btn small" href="#/label/' + id + '?size=helmet">Helmet sticker</a></div>';
-    var help = '<p class="no-print muted small">Goes on the back of the rider\'s helmet. In a crash the rider and bike can end up apart: this sticker opens the same page, with the <b>Call emergency contact</b> button' + (b.crash_public ? "" : ' <b>once you turn on Crash ID</b> on the <a href="#/bike/' + id + '">bike page</a>') + '.</p>';
-    var label = '<div class="label helmet"><div class="hl-top">IN A CRASH?<br>SCAN ME</div><div style="width:1.1in;margin:0 auto">' + (svg || '<p class="banner err">QR library did not load.</p>') + '</div><div class="code">' + esc(b.passport_code) + "</div></div>";
-    return '<div class="row no-print" style="margin-bottom:12px"><h1>Helmet sticker</h1><span><button class="btn lime" data-action="print">Print label</button><a class="btn ghost" href="#/bike/' + id + '">Back to bike</a></span></div>' + tabs + help + label;
+    svg = svg || '<p class="banner err">QR library did not load.</p>';
+    var link = function (k, p) { return "#/label/" + id + "?size=" + k + "&printer=" + p; };
+    var tab = function (k, txt) { return '<a class="btn' + (kind === k ? "" : " ghost") + ' small" href="' + link(k, printer) + '">' + txt + "</a>"; };
+    var ptab = function (p, txt) { return '<a class="btn' + (printer === p ? "" : " ghost") + ' small" href="' + link(kind, p) + '">' + txt + "</a>"; };
+    var tabs = '<div class="row no-print" style="justify-content:flex-start;margin-bottom:6px">' + tab("main", "Main sticker") + tab("mini", "Hidden mini sticker") + tab("helmet", "Helmet sticker") + "</div>" +
+      '<div class="row no-print" style="justify-content:flex-start;margin-bottom:8px"><span class="small muted">Printer:</span>' + ptab("zebra", "Label printer (2″ × 1.25″)") + ptab("sheet", "Regular printer") + "</div>";
+    var help = {
+      main: "Put it where it's seen (top tube or seat tube). Anyone can scan it with a phone camera: they see the bike is registered, or a red STOLEN warning if it's been reported, and can message your shop. Owner details are never shown.",
+      mini: "Same passport code, QR only. Hide it where a thief won't look: under the seat, inside the battery tray, under the motor cover or under the bottom bracket. If the main sticker is peeled off, this one still proves whose bike it is. Trim around the QR with scissors if you need it smaller.",
+      helmet: "Goes on the back of the rider's helmet. In a crash the rider and bike can end up apart: this sticker opens the same page, with the <b>Call emergency contact</b> button" + (b.crash_public ? "" : ' <b>once you turn on Crash ID</b> on the <a href="#/bike/' + id + '">bike page</a>') + "."
+    }[kind];
+    var tips = printer === "zebra" ? '<p class="no-print small muted">In the print window choose your Zebra, paper size <b>2 × 1.25 in</b>, margins <b>None</b>, scale <b>100%</b>. One sticker prints per label.</p>' : '<p class="no-print small muted">Prints at true size on regular paper. Use sticker paper and cut it out.</p>';
+    var code = esc(b.passport_code), html;
+    if (printer === "zebra") {
+      setLabelPage("@page{size:2in 1.25in;margin:0}");
+      if (kind === "mini") html = '<div class="zl mini"><div class="q">' + svg + '</div><div class="zc">' + code + "</div></div>";
+      else if (kind === "helmet") html = '<div class="zl"><div class="q">' + svg + '</div><div class="t"><div class="zh">IN A<br>CRASH?</div><div class="zh2">SCAN ME</div><div class="zs">Emergency contact</div><div class="zc">' + code + "</div></div></div>";
+      else html = '<div class="zl"><div class="q">' + svg + '</div><div class="t"><div class="zb">eRideID</div><div class="zr">REGISTERED</div><div class="zs">Stolen bikes are reported. Scan to check.</div><div class="zc">' + code + '</div><div class="zs zshop">' + esc(S.shop.name) + "</div></div></div>";
+      html = '<div class="zwrap">' + html + "</div>";
+    } else {
+      setLabelPage("");
+      if (kind === "mini") html = '<div class="label mini"><div class="qr">' + svg + '</div><div class="code">' + code + "</div></div>";
+      else if (kind === "helmet") html = '<div class="label helmet"><div class="hl-top">IN A CRASH?<br>SCAN ME</div><div style="width:1.1in;margin:0 auto">' + svg + '</div><div class="code">' + code + "</div></div>";
+      else html = '<div class="label"><div class="lbrand">eRideID · REGISTERED</div><div style="width:1.6in;margin:0 auto">' + svg + '</div><div class="code">' + code + '</div><div class="small">Stolen bikes are reported · scan to check</div><div class="small">' + esc(S.shop.name) + "</div></div>";
+    }
+    var title = { main: "QR label", mini: "Hidden mini sticker", helmet: "Helmet sticker" }[kind];
+    return '<div class="row no-print" style="margin-bottom:12px"><h1>' + title + '</h1><span><button class="btn lime" data-action="print">Print label</button><a class="btn ghost" href="#/bike/' + id + '">Back to bike</a></span></div>' + tabs + '<p class="no-print muted small">' + help + "</p>" + tips + html;
   }
 
   /* ----- inventory ----- */
@@ -1092,6 +1114,7 @@
     if (!S.shop) return renderNoShop();
     if (!S.loaded) { $root.innerHTML = '<div class="loading">Loading shop…</div>'; try { await withTimeout(reload(), 20000, "Loading your shop"); } catch (e) { $root.innerHTML = '<div class="auth"><div class="card banner err">' + esc(friendly(e)) + ' <button class="btn" data-action="retry">Try again</button></div></div>'; return; } }
     var r = route(), body;
+    if (r.name !== "label") setLabelPage("");
     try {
       switch (r.name) {
         case "queue": body = vQueue(r.q); break;

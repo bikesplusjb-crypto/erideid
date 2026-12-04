@@ -124,6 +124,15 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .cert-qr{width:1.5in;text-align:center;flex:none}
 .cert-how{margin-top:18px;padding:12px 14px;background:#F2FBF9;border-radius:8px;font-size:14px}
 .cert-fine{margin-top:12px;font-size:11px;color:#5B6776}
+.zwrap{display:inline-block;border:1px dashed #999;margin:10px 0}
+.zl{width:2in;height:1.25in;box-sizing:border-box;padding:.07in;display:flex;align-items:center;gap:.07in;overflow:hidden;background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif}
+.zl .q{width:1.08in;height:1.08in;flex:none}.zl .q svg{width:100%;height:100%;display:block}
+.zl .t{flex:1;min-width:0;line-height:1.1}
+.zl .zb{font-weight:800;font-size:11pt}.zl .zr{font-weight:800;font-size:7pt;letter-spacing:.06em;margin:1px 0 2px}
+.zl .zs{font-size:5.5pt}.zl .zshop{margin-top:2px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.zl .zc{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700;font-size:5.5pt;margin-top:2px;word-break:break-all}
+.zl .zh{font-weight:800;font-size:12pt;line-height:1}.zl .zh2{font-weight:800;font-size:10pt;margin:2px 0}
+.zl.mini{flex-direction:column;justify-content:center;gap:1px}.zl.mini .q{width:.98in;height:.98in}.zl.mini .zc{margin:0}
 .label.helmet{width:1.6in;padding:6px}.hl-top{font-weight:800;font-size:10pt;line-height:1.15;letter-spacing:.03em;margin-bottom:4px}
 .card.crash.on{border-left:4px solid #E5484D}
 .kitrow{border-top:1px solid #E2E7EC;margin-top:12px;padding-top:6px}
@@ -186,12 +195,13 @@ fieldset.consent{border:1px solid #e2e2dd;border-radius:10px;padding:8px 12px;ma
 .libpage .srcs{font-size:13px;color:#666}
 @media print{
   body{background:#fff;font-size:12pt}
-  .side,.top,.no-print,.btn,.toast,.scanresult,.banner.demo{display:none!important}
+  .side,.top,.no-print,.btn,.toast,.scanresult,.banner{display:none!important}
   .app{display:block}.content{padding:0;max-width:none}
   .card{border:0;padding:0;margin:0 0 12pt}
   .printonly{display:block}
   a{color:inherit;text-decoration:none}
   .label{border:0}
+  .zwrap{border:0;margin:0;display:block}
 }
 </style>
 </head>
