@@ -65,6 +65,7 @@ console.log("Shop app");
   check(require("../tools/build-app.js").buildApprove() === fs.readFileSync(path.join(ROOT, "approve/index.html"), "utf8"), "approve/index.html is up to date (run: node tools/build-app.js)");
   check(require("../tools/build-app.js").buildPassport() === fs.readFileSync(path.join(ROOT, "p/index.html"), "utf8"), "p/index.html is up to date (run: node tools/build-app.js)");
   check(require("../tools/build-app.js").buildCheck() === fs.readFileSync(path.join(ROOT, "check/index.html"), "utf8"), "check/index.html is up to date (run: node tools/build-app.js)");
+  check(require("../tools/build-app.js").buildKit() === fs.readFileSync(path.join(ROOT, "kit/index.html"), "utf8"), "kit/index.html is up to date (run: node tools/build-app.js)");
   { const cp = fs.readFileSync(path.join(ROOT, "check/index.html"), "utf8");
     check(!/noindex/.test(cp) && !/<script[^>]+src=/.test(cp) && !/sb_secret_|service_role/.test(cp), "check page: findable by search engines, no secret keys"); }
   { const pp = fs.readFileSync(path.join(ROOT, "p/index.html"), "utf8");

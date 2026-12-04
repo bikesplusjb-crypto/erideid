@@ -735,6 +735,31 @@
       " the same day. We'll mark it stolen: anyone who scans its sticker will see a REPORTED STOLEN warning, and every eRideID shop is alerted if it comes in. Keep this certificate with your receipt.</div>" +
       '<p class="cert-fine">' + (p.owner_installed ? "Bike details provided by the owner; the shop has not inspected this bike. " : "") + 'This is a bike registration and theft-reporting service, not insurance. It does not pay for or guarantee recovery of a stolen bike. Your name and phone number are never shown to people who scan the sticker.</p></div>';
   }
+  // Settings: the shop's public kit page on erideid.com (customers buy a kit; money goes to the shop's own checkout link).
+  var KIT_URL = "https://erideid.com/kit/?s=";
+  function kitPageCard(owner) {
+    var sh = S.shop, offers = Array.isArray(sh.kit_offers) ? sh.kit_offers : [];
+    var guess = String(sh.name || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+    if (!offers.length) offers = [{ label: "1 year", price: Number(sh.protection_price || 24.95), months: 12, url: "" }, { label: "2 years", price: "", months: 24, url: "" }];
+    var dis = owner ? "" : " disabled";
+    var row = function (o, i) {
+      o = o || {};
+      return '<div class="kitrow"><div class="grid3"><div><label>Offer ' + (i + 1) + ' name</label><input name="label' + i + '" maxlength="40" value="' + esc(o.label || "") + '" placeholder="' + ["1 year", "2 years", "e.g. 3 years"][i] + '"' + dis + '></div>' +
+        '<div><label>Price ($)</label><input name="price' + i + '" inputmode="decimal" value="' + esc(o.price === "" || o.price == null ? "" : Number(o.price).toFixed(2)) + '"' + dis + '></div>' +
+        '<div><label>Months</label><input name="months' + i + '" inputmode="numeric" value="' + esc(o.price === "" && !o.url ? (i === 1 ? 24 : "") : (o.months || "")) + '"' + dis + '></div></div>' +
+        '<label>Checkout link (Square, Stripe or PayPal)</label><input name="url' + i + '" type="url" maxlength="500" value="' + esc(o.url || "") + '" placeholder="https://square.link/u/…"' + dis + '></div>';
+    };
+    var live = sh.kit_enabled && sh.kit_slug, link = live ? KIT_URL + encodeURIComponent(sh.kit_slug) : "";
+    return '<div class="card" id="kitpage"><h2>🌐 Sell kits online</h2>' +
+      '<p class="small">Get a page on erideid.com where anyone can buy a Theft Protection kit from you, even as a gift. Make a checkout link for each offer in your own Square, Stripe or PayPal and paste it below: the money goes straight to you. When an order comes in, add the bike, sell the plan with <b>Mail-order or gift kit</b> ticked, then print and mail the stickers, wallet card and install sheet.</p>' +
+      (live ? '<p class="banner ok">Your page is live: <a href="' + esc(link) + '" target="_blank" rel="noopener"><b>' + esc(link.replace("https://", "")) + '</b></a> <button class="btn ghost small" type="button" data-action="copykit" data-url="' + esc(link) + '">Copy link</button></p>' : "") +
+      '<form data-form="kitpage"><label class="inline"><input type="checkbox" name="enabled"' + (sh.kit_enabled ? " checked" : "") + dis + '> Show my kit page</label>' +
+      '<label for="kp-s">Page address</label><div class="row" style="justify-content:flex-start;gap:6px;flex-wrap:nowrap"><span class="small muted" style="white-space:nowrap">erideid.com/kit/?s=</span><input id="kp-s" name="slug" maxlength="40" value="' + esc(sh.kit_slug || guess) + '"' + dis + '></div>' +
+      [0, 1, 2].map(function (i) { return row(offers[i], i); }).join("") +
+      '<label for="kp-n">Shipping note (shown on the page)</label><input id="kp-n" name="note" maxlength="300" value="' + esc(sh.kit_note || "") + '" placeholder="e.g. We print and mail kits within 2 business days. Shipping included."' + dis + '>' +
+      '<p class="small muted">Leave a checkout link empty and that offer shows a "Call to order" button with your shop phone.</p>' +
+      (owner ? '<button class="btn lime" type="submit">Save kit page</button>' : '<p class="small muted">Only the owner can change this.</p>') + "</form></div>";
+  }
   // Wallet card: front + back side by side; print on card stock, cut out, fold on the middle line.
   function vWalletCard(id) {
     var p = (S.plans || []).filter(function (x) { return x.id === id; })[0]; if (!p) return notFound();
@@ -1018,6 +1043,7 @@
         '<form data-form="protectiondefaults"><div class="grid2"><div><label for="pd-p">Price ($)</label><input id="pd-p" name="price" inputmode="decimal" value="' + esc(Number(S.shop.protection_price || 29.95).toFixed(2)) + '"' + (owner ? "" : " disabled") + '></div>' +
         '<div><label for="pd-m">Term (months)</label><input id="pd-m" name="months" inputmode="numeric" value="' + esc(S.shop.protection_months || 24) + '"' + (owner ? "" : " disabled") + "></div></div>" +
         (owner ? '<button class="btn" type="submit">Save</button>' : '<p class="small muted">Only the owner can change these.</p>') + "</form></div></div>" +
+      kitPageCard(owner) +
       '<div class="grid2"><div class="card"><h2>Export your data</h2><p class="small muted">CSV files open in Excel, Numbers or Google Sheets.</p>' +
       ["customers", "bikes", "tickets", "estimates", "inventory", "movements"].map(function (w) { return '<button class="btn ghost small" data-action="export" data-what="' + w + '">' + w[0].toUpperCase() + w.slice(1) + "</button>"; }).join("") +
       '</div><div class="card"><h2>Shops</h2>' + (others.length ? '<label for="sw">Switch to</label><select id="sw" data-action-change="switchshop"><option value="">Choose…</option>' + others.map(function (m) {
@@ -1298,6 +1324,10 @@
       case "camera": return openCamera();
       case "closecam": return closeCamera();
       case "print": return window.print();
+      case "copykit": return act(async function () {
+        var u = a.getAttribute("data-url");
+        try { await navigator.clipboard.writeText(u); } catch (x) { window.prompt("Copy this link:", u); return; }
+      }, "Link copied.");
       case "cancelplan": return act(async function () {
         if (!confirm("Cancel this Theft Protection plan? Refund the customer in your register if needed.")) return;
         await rpc("cancel_protection", { p_plan: a.getAttribute("data-id") }); await reload(); await render();
@@ -1435,6 +1465,18 @@
         var pid = await rpc("sell_protection", { p_bike: id, p_price: price, p_months: months, p_hidden: !!(f.elements.hidden && f.elements.hidden.checked), p_marks: val(f, "marks") || null, p_start: today(), p_owner_install: !!(f.elements.kit && f.elements.kit.checked) });
         await reload(); location.hash = "#/certificate/" + pid;
       }, "Plan recorded. Print the certificate for the customer.");
+      case "kitpage": return act(async function () {
+        var offers = [0, 1, 2].map(function (i) {
+          var pr = String(val(f, "price" + i) || "").replace(/[$,\s]/g, ""), mo = String(val(f, "months" + i) || "").trim(), url = String(val(f, "url" + i) || "").trim(), lb = String(val(f, "label" + i) || "").trim();
+          if (!pr && !url) return null;
+          if (!pr) throw new Error("Offer " + (i + 1) + " needs a price.");
+          if (!/^\d+(\.\d{1,2})?$/.test(pr)) throw new Error("Offer " + (i + 1) + ": enter a price like 24.95.");
+          if (!/^\d+$/.test(mo)) throw new Error("Offer " + (i + 1) + " needs a number of months, like 12.");
+          return { label: lb, price: Number(pr), months: parseInt(mo, 10), url: url || null };
+        }).filter(Boolean);
+        await rpc("set_kit_page", { p_shop: S.shop.id, p_enabled: !!f.elements.enabled.checked, p_slug: val(f, "slug"), p_offers: offers, p_note: val(f, "note") || null });
+        await reload(true); await render();
+      }, "Kit page saved.");
       case "protectiondefaults": return act(async function () {
         var price = Number(String(val(f, "price")).replace(/[$,\s]/g, "")), months = parseInt(val(f, "months"), 10);
         await rpc("set_protection_defaults", { p_shop: S.shop.id, p_price: price, p_months: months });

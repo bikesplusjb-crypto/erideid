@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bike Theft Protection Kit · eRideID</title>
+<meta name="description" content="Protect your bike or e-bike with a Theft Protection kit from a local bike shop: QR stickers, wallet card and stolen-bike reporting. Powered by eRideID.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Bike Theft Protection Kit">
+<meta property="og:description" content="QR stickers, a wallet card and same-day stolen-bike reporting from your local bike shop.">
+<meta property="og:image" content="https://erideid.com/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+*{box-sizing:border-box}
+:root{--ink:#0B1B2B;--ink2:#2B3A4A;--muted:#5B6776;--line:#E2E7EC;--teal:#2CC9B9;--teal-dk:#0E8A7E;--lime:#C6F432}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;color:var(--ink);background:#F6F8FA;line-height:1.55;font-size:17px}
+header{background:#fff;border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;padding:12px 18px}
+header a.logo{display:flex;align-items:center;gap:8px;font-weight:800;font-size:20px;color:var(--ink);text-decoration:none}
+header a.logo img{width:30px;height:30px}
+.wrap{max-width:720px;margin:0 auto}
+main{padding:28px 18px 50px}
+.shop{font-weight:800;color:var(--teal-dk);text-transform:uppercase;letter-spacing:.08em;font-size:14px;margin:0 0 6px}
+h1{font-size:clamp(30px,6vw,42px);line-height:1.08;margin:0 0 10px;letter-spacing:-.02em}
+.lead{color:var(--ink2);margin:0 0 22px}
+.offers{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:10px}
+.offer{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:6px}
+.offer.best{border:2px solid var(--teal-dk)}
+.offer .tag{align-self:flex-start;background:#E6F7F4;color:var(--teal-dk);font-weight:700;font-size:13px;padding:3px 9px;border-radius:99px}
+.offer h2{margin:0;font-size:20px}
+.offer .price{font-size:38px;font-weight:800;line-height:1.1}
+.offer .sub{font-size:14px;color:var(--muted)}
+.btn{display:block;text-align:center;margin-top:10px;background:var(--ink);color:#fff;font-weight:700;text-decoration:none;padding:13px 16px;border-radius:10px}
+.offer.best .btn{background:var(--teal);color:var(--ink)}
+.note{font-size:15px;color:var(--ink2);margin:6px 0 22px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px}
+.card h2{margin:0 0 8px;font-size:20px}.card ul,.card ol{margin:0;padding-left:20px}.card li{margin-bottom:7px}
+.msg{background:#fff;border:1px solid var(--line);border-radius:14px;padding:24px;text-align:center}
+.fine{font-size:13px;color:var(--muted)}
+footer{text-align:center;font-size:14px;color:var(--muted);padding:0 18px 30px}footer a{color:var(--muted)}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a class="logo" href="/"><img src="/favicon.svg" alt="">eRideID</a></div></header>
+<main class="wrap" id="main"><div class="msg">Loading…</div></main>
+<footer><a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a> · Sold by the shop named on this page. eRideID provides the registration and stolen-bike reporting.</footer>
+<script>
+(function () {
+<!--CONFIG-->
+  var main = document.getElementById("main");
+  function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function money(n) { var x = Number(n); return isFinite(x) ? "$" + x.toFixed(2) : ""; }
+  function telHref(p) { return "tel:" + String(p || "").replace(/[^0-9+]/g, ""); }
+  function safeUrl(u) { return /^https:\/\/(square\.link|squareup\.com|([a-z0-9-]+\.)?square\.site|buy\.stripe\.com|checkout\.stripe\.com|(www\.)?paypal\.com|(www\.)?paypal\.me)(\/|$)/i.test(u || "") ? u : ""; }
+  var slug = (new URLSearchParams(location.search).get("s") || "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40);
+  if (!slug) { main.innerHTML = '<div class="msg"><h1>Theft Protection kits</h1><p>Ask your bike shop for their kit page link.</p><p><a href="/">Run a bike shop? See eRideID →</a></p></div>'; return; }
+  fetch(CFG.url + "/rest/v1/rpc/public_kit_page", { method: "POST", headers: { "apikey": CFG.key, "Authorization": "Bearer " + CFG.key, "Content-Type": "application/json" }, body: JSON.stringify({ p_slug: slug }) })
+    .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error("load failed"); return j; }); })
+    .then(function (d) {
+      if (d.status === "unknown") { main.innerHTML = '<div class="msg"><h1>Page not found</h1><p>Check the link with your bike shop.</p></div>'; return; }
+      var shop = esc(d.shop), phone = d.shop_phone ? esc(d.shop_phone) : "";
+      document.title = "Bike Theft Protection Kit · " + d.shop;
+      if (d.status !== "ok") {
+        main.innerHTML = '<div class="msg"><p class="shop">' + shop + '</p><h1>Kits aren\'t available online right now</h1><p>' + (phone ? 'Call <a href="' + telHref(d.shop_phone) + '">' + phone + "</a> to order." : "Contact the shop to order.") + "</p></div>";
+        return;
+      }
+      var offers = d.offers || [];
+      var best = offers.length > 1 ? offers.reduce(function (a, o) { return o.price / o.months < a.price / a.months ? o : a; }) : null;
+      var cards = offers.map(function (o) {
+        var url = safeUrl(o.url), isBest = best === o;
+        var btn = url ? '<a class="btn" href="' + esc(url) + '" target="_blank" rel="noopener">Buy now</a>' : (phone ? '<a class="btn" href="' + telHref(d.shop_phone) + '">Call to order</a>' : "");
+        return '<div class="offer' + (isBest ? " best" : "") + '">' + (isBest ? '<span class="tag">Best value</span>' : "") + "<h2>" + esc(o.label) + '</h2><div class="price">' + esc(money(o.price)) + '</div><div class="sub">One bike · ' + o.months + " months of Theft Protection</div>" + btn + "</div>";
+      }).join("");
+      main.innerHTML = '<p class="shop">' + shop + "</p><h1>Bike Theft Protection Kit</h1>" +
+        '<p class="lead">Protect any bike, e-bike or e-scooter. ' + shop + " registers it with eRideID, prints its stickers and wallet card, and gets it to you (or to the rider, if it's a gift). If it's ever stolen, one call and it's flagged.</p>" +
+        '<div class="offers">' + cards + "</div>" + (d.note ? '<p class="note">' + esc(d.note) + "</p>" : '<p class="note"></p>') +
+        '<p class="fine">At checkout, include the bike\'s brand, model, colour, serial number (if you have it) and the rider\'s name.</p>' +
+        '<div class="card"><h2>What\'s in the kit</h2><ul><li><b>2 weatherproof QR stickers:</b> one where thieves see it, one to hide on the bike.</li><li><b>Wallet card</b> with the serial number, QR code and the shop\'s phone number.</li><li><b>Certificate</b> with the bike\'s details, for your records and the police.</li><li><b>Install sheet:</b> where to put each sticker. Takes 5 minutes.</li></ul></div>' +
+        '<div class="card"><h2>If the bike is stolen</h2><ol><li>Call the police and get a report number.</li><li>Call ' + shop + (phone ? ' at <a href="' + telHref(d.shop_phone) + '">' + phone + "</a>" : "") + ' the same day.</li><li>They mark it stolen. Anyone who scans its sticker sees a red <b>REPORTED STOLEN</b> warning and can message the shop, and every eRideID shop is alerted if it comes in.</li></ol></div>' +
+        '<div class="card"><h2>Gift? No serial number?</h2><p style="margin:0">That\'s fine. Order with the brand, model and colour. The install sheet asks the rider to text the shop a photo of the serial number, usually stamped under the bike where the pedals meet.</p></div>' +
+        '<p class="fine">Theft Protection is a bike registration and stolen-bike reporting service sold by ' + shop + ". It is not insurance and does not guarantee recovery. People who scan the sticker never see the owner's name, phone or address.</p>";
+    })
+    .catch(function () { main.innerHTML = '<div class="msg"><h1>Couldn\'t load this page</h1><p>Check your internet connection and try again.</p></div>'; });
+})();
+</script>
+</body>
+</html>
