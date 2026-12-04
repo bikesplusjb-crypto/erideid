@@ -47,13 +47,14 @@ h1,h2,h3{font-family:var(--f-head);letter-spacing:-.02em;line-height:1.1;margin:
 @media(max-width:520px){.hdr .btn.ghost{display:none}.hdr .btn{padding:8px 12px;font-size:14px}}
 
 /* hero */
-.hero{padding:clamp(46px,8vw,96px) 0 clamp(40px,6vw,72px);background:linear-gradient(180deg,#F2FBFA 0%,#fff 70%)}
+.hero{padding:clamp(34px,5vw,60px) 0 clamp(28px,4vw,44px);background:linear-gradient(180deg,#F2FBFA 0%,#fff 70%)}
 .hero .grid{display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(28px,5vw,64px);align-items:center}
-.hero h1{font-size:clamp(38px,6vw,64px)}
+.hero h1{font-size:clamp(36px,5vw,56px)}
 .hero h1 em{font-style:normal;color:var(--teal-dk)}
-.hero p.lead{font-size:clamp(18px,2vw,20px);color:var(--ink2);margin:20px 0 28px;max-width:34em}
+.hero p.lead{font-size:clamp(17px,1.8vw,19px);color:var(--ink2);margin:16px 0 22px;max-width:34em}
 .hero .ctas{display:flex;gap:12px;flex-wrap:wrap}
-.hero .note{font-size:14px;color:var(--muted);margin-top:18px}
+.hero .note{font-size:14px;color:var(--muted);margin-top:14px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.chip{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:30px;border:1px solid var(--line);background:#fff;color:var(--ink);font-weight:600;font-size:14.5px;text-decoration:none}.chip:hover{border-color:var(--teal)}.chip.red{border-color:#F3C2C2;background:#FFF5F5;color:#B91C1C}
 @media(max-width:900px){.hero .grid{grid-template-columns:1fr}}
 
 /* mock ticket (pure HTML, illustrative) */
@@ -82,7 +83,7 @@ section{padding:clamp(56px,8vw,96px) 0}
 .sec-h{max-width:720px;margin-bottom:40px}
 .sec-h h2{font-size:clamp(30px,4vw,42px)}
 .sec-h p{color:var(--ink2);margin:14px 0 0;font-size:18px}
-.pillars{padding:28px 0 30px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:#fff}
+.pillars{padding:22px 0 26px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:#fff}
 .pillars .wrap{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
 .pil{display:flex;flex-direction:column;gap:6px;padding:20px;border:1px solid var(--line);border-radius:16px;text-decoration:none;color:var(--ink2);background:#fff;transition:border-color .15s,transform .15s}
 .pil:hover{border-color:var(--teal);transform:translateY(-2px)}
@@ -217,6 +218,7 @@ footer .links{display:flex;gap:20px;flex-wrap:wrap}
         <a class="btn teal" href="app/">Start your 14-day free trial</a>
         <a class="btn ghost" href="#pricing">See pricing</a>
       </div>
+      <div class="chips"><a href="#theft" class="chip red">🚨 Theft protection</a><a href="#crash" class="chip">🚑 Crash ID</a><a href="protect/" class="chip">🛡 Riders: protect your bike</a></div>
       <p class="note">No card needed to start. Works in any browser on the counter computer, a tablet or a phone, and scans bike labels with your phone's camera.</p>
     </div>
     <div class="mock" aria-hidden="true">
