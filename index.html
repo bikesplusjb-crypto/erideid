@@ -54,7 +54,7 @@ h1,h2,h3{font-family:var(--f-head);letter-spacing:-.02em;line-height:1.1;margin:
 .hero p.lead{font-size:clamp(17px,1.8vw,19px);color:var(--ink2);margin:16px 0 22px;max-width:34em}
 .hero .ctas{display:flex;gap:12px;flex-wrap:wrap}
 .hero .note{font-size:14px;color:var(--muted);margin-top:14px}
-.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.chip{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:30px;border:1px solid var(--line);background:#fff;color:var(--ink);font-weight:600;font-size:14.5px;text-decoration:none}.chip:hover{border-color:var(--teal)}.chip.red{border-color:#F3C2C2;background:#FFF5F5;color:#B91C1C}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.chip{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:30px;border:1px solid var(--line);background:#fff;color:var(--ink);font-weight:600;font-size:14.5px;text-decoration:none}.chip:hover{border-color:var(--teal)}.chip.red{border-color:#F3C2C2;background:#FFF5F5;color:#B91C1C}.chip.green{border-color:#15803D;background:#15803D;color:#fff}.navkit{font-weight:700;color:#15803D!important}
 @media(max-width:900px){.hero .grid{grid-template-columns:1fr}}
 
 /* mock ticket (pure HTML, illustrative) */
@@ -200,7 +200,7 @@ footer .links{display:flex;gap:20px;flex-wrap:wrap}
   <div class="wrap bar">
     <a class="logo" href="./" aria-label="eRideID home"><img src="favicon.svg" alt=""><b>eRide<span>ID</span></b></a>
     <nav class="nav" aria-label="Main">
-      <a href="#features">Features</a><a href="#theft">Theft protection</a><a href="#crash">Crash ID</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a><a href="protect/">For riders</a>
+      <a href="#features">Features</a><a href="#theft">Theft protection</a><a href="#crash">Crash ID</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a><a href="protect/" class="navkit">Get a kit</a>
     </nav>
     <a class="btn ghost" href="app/">Staff sign in</a>
     <a class="btn primary" href="app/">Start free trial</a>
@@ -218,7 +218,7 @@ footer .links{display:flex;gap:20px;flex-wrap:wrap}
         <a class="btn teal" href="app/">Start your 14-day free trial</a>
         <a class="btn ghost" href="#pricing">See pricing</a>
       </div>
-      <div class="chips"><a href="#theft" class="chip red">🚨 Theft protection</a><a href="#crash" class="chip">🚑 Crash ID</a><a href="protect/" class="chip">🛡 Riders: protect your bike</a></div>
+      <div class="chips"><a href="#theft" class="chip red">🚨 Theft protection</a><a href="#crash" class="chip">🚑 Crash ID</a><a href="protect/" class="chip green">🛡 Get a Theft Protection kit · $24.95 →</a></div>
       <p class="note">No card needed to start. Works in any browser on the counter computer, a tablet or a phone, and scans bike labels with your phone's camera.</p>
     </div>
     <div class="mock" aria-hidden="true">
@@ -414,7 +414,8 @@ footer .links{display:flex;gap:20px;flex-wrap:wrap}
         <p class="amt">Free</p>
         <p class="sub">from eRideID, always</p>
         <ul><li>Your shop keeps your bike's service record</li><li>The QR ID on your bike is yours</li><li>Stolen-bike warning on the sticker, free</li><li>Owner bike pages are on the roadmap, and free</li><li>Optional: your shop may sell a Theft Protection package (installed stickers, wallet card, certificate). That's the shop's service, priced by the shop.</li></ul>
-        <a class="btn ghost" href="#request">Tell your shop about eRideID</a>
+        <a class="btn teal" href="protect/">Get a Theft Protection kit →</a>
+        <p style="font-size:14px;margin:10px 0 0;text-align:center"><a href="#request">Or tell your shop about eRideID</a></p>
       </div>
     </div>
     <p style="color:var(--muted);font-size:14.5px;margin-top:18px">How the trial works: you get every feature for 14 days. If you don't subscribe, your shop becomes read-only. Nothing is deleted, and you can still view, print and export everything. Subscribe any time to pick up where you left off. Prices in US dollars; sales tax may apply.</p>

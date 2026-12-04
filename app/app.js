@@ -191,6 +191,8 @@
     catch (e) { S.plans = S.plans || []; }
     try { S.kitOrders = await run(sb.from("kit_orders").select("*").eq("shop_id", S.shop.id).order("created_at", { ascending: false }).limit(300)); }
     catch (e) { S.kitOrders = S.kitOrders || []; }
+    try { S.kitCodes = await run(sb.from("kit_codes").select("code,batch,created_at,claimed_at,kit_order_id,bike_id").eq("shop_id", S.shop.id).order("created_at", { ascending: false }).limit(2000)); }
+    catch (e) { S.kitCodes = S.kitCodes || []; }
     try { var b = await rpc("shop_billing", { p_shop: S.shop.id }); S.billing = (b && b[0]) || null; } catch (e) { S.billing = null; }
     if (lastFull === 0 || Date.now() - lastFull < 5000) { try { S.isAdmin = !!(await rpc("is_platform_admin")); } catch (e) { S.isAdmin = false; } }
     S.loaded = true;
@@ -230,7 +232,7 @@
   var NAV = [["dashboard", "Dashboard"], ["queue", "Repair queue"], ["customers", "Customers"], ["bikes", "Bikes"], ["kitorders", "Kit orders"], ["inventory", "Inventory"], ["library", "Tech library"], ["settings", "Settings"]];
   function newKitCount() { return (S.kitOrders || []).filter(function (o) { return o.status === "new"; }).length; }
   function shell(active, body) {
-    var section = { ticket: "queue", customer: "customers", bike: "bikes", item: "inventory", newticket: "queue", label: "bikes", certificate: "bikes", card: "bikes", install: "bikes" }[active] || active;
+    var section = { ticket: "queue", customer: "customers", bike: "bikes", item: "inventory", newticket: "queue", label: "bikes", certificate: "bikes", card: "bikes", install: "bikes", kitprint: "kitorders" }[active] || active;
     var r = route();
     var searchVal = r.name === "queue" ? (r.q.q || "") : "";
     return '<div class="app"><aside class="side"><a class="brand" href="#/dashboard"><span class="dot">e</span><span><b>eRideID</b><small>SHOP</small></span></a>' +
@@ -300,12 +302,55 @@
     var n = newKitCount(); if (!n) return "";
     return '<a class="card kitalert" href="#/kitorders"><b>📦 ' + n + " new kit order" + (n > 1 ? "s" : "") + "</b> · registered online and ready to set up and print <span>Open →</span></a>";
   }
+  // Pre-printed kits: sticker sets printed ahead of time, each with its own passport code. Sold anywhere; the buyer scans to activate.
+  function preprintedCard() {
+    var codes = S.kitCodes || [], batches = {};
+    codes.forEach(function (k) { var b = batches[k.batch] || (batches[k.batch] = { n: k.batch, at: k.created_at, total: 0, unused: 0, waiting: 0, done: 0 }); b.total++; if (!k.claimed_at) b.unused++; else if (k.bike_id) b.done++; else b.waiting++; });
+    var list = Object.keys(batches).map(function (k) { return batches[k]; }).sort(function (a, b) { return b.n - a.n; });
+    return '<div class="card"><h2>🏷 Pre-printed kits</h2><p class="small muted">Print sticker sets ahead of time and sell them anywhere: at your counter, events, other stores, fleets. Each set has its own code. The buyer sticks them on, scans the big sticker, taps <b>Activate my kit</b> and fills in their bike and Crash ID. It shows up in <b>New</b> marked "pre-printed kit · already paid". Tap <b>Create bike + plan</b> and the stickers already on the bike start working.</p>' +
+      '<div class="row" style="justify-content:flex-start;align-items:flex-end;flex-wrap:wrap"><div style="width:160px"><label for="kc-n">How many kits?</label><select id="kc-n"><option>5</option><option selected>10</option><option>25</option><option>50</option><option>100</option></select></div><button class="btn lime" data-action="kitmake">Make kit codes</button></div>' +
+      '<p class="small muted">Tip: try 5 first and do a test print. Codes you never sell cost nothing.</p></div>' +
+      (list.length ? '<div class="card"><h2>Your batches</h2><div class="tablewrap"><table><thead><tr><th>Batch</th><th>Made</th><th class=num>Kits</th><th class=num>Unused</th><th class=num>Activated</th><th class=num>Set up</th><th></th></tr></thead><tbody>' +
+        list.map(function (b) { return "<tr><td>#" + b.n + "</td><td>" + esc(when(b.at)) + '</td><td class="num">' + b.total + '</td><td class="num">' + b.unused + '</td><td class="num">' + b.waiting + '</td><td class="num">' + b.done + '</td><td><a class="btn small" href="#/kitprint/' + b.n + '">Print</a></td></tr>'; }).join("") +
+        "</tbody></table></div></div>" : '<div class="card empty">No pre-printed kits yet.</div>');
+  }
+  function vKitPrint(batch, q) {
+    var codes = (S.kitCodes || []).filter(function (k) { return String(k.batch) === String(batch); }).sort(function (a, b) { return a.code < b.code ? -1 : 1; });
+    if (!codes.length) return notFound();
+    var unusedOnly = q.all !== "1", list = unusedOnly ? codes.filter(function (k) { return !k.claimed_at; }) : codes;
+    var printer = q.printer || (function () { try { return localStorage.getItem("ebp.labelPrinter"); } catch (e) { return null; } })() || "zebra";
+    if (printer !== "sheet" && printer !== "ship") printer = "zebra";
+    var link = function (p, all) { return "#/kitprint/" + batch + "?printer=" + p + (all ? "&all=1" : ""); };
+    var ptab = function (p, txt) { return '<a class="btn' + (printer === p ? "" : " ghost") + ' small" href="' + link(p, !unusedOnly) + '">' + txt + "</a>"; };
+    var qrOf = function (code) { if (!window.qrcode) return ""; var qr = window.qrcode(0, "M"); qr.addData(PASSPORT_URL + encodeURIComponent(code)); qr.make(); return qr.createSvgTag({ cellSize: 5, margin: 1, scalable: true }); };
+    var shop = esc(S.shop.name), z = printer !== "sheet";
+    var set = function (k) {
+      var svg = qrOf(k.code) || '<p class="banner err">QR library did not load.</p>', c = esc(k.code), h;
+      if (z) {
+        h = '<div class="zwrap"><div class="zl"><div class="q">' + svg + '</div><div class="t"><div class="zb">eRideID</div><div class="zr">SCAN TO ACTIVATE</div><div class="zs">Theft Protection + Crash ID</div><div class="zc">' + c + '</div><div class="zs zshop">' + shop + "</div></div></div></div>" +
+          '<div class="zwrap"><div class="zl mini"><div class="q">' + svg + '</div><div class="zc">' + c + "</div></div></div>" +
+          '<div class="zwrap"><div class="zl"><div class="q">' + svg + '</div><div class="t"><div class="zh">IN A<br>CRASH?</div><div class="zh2">SCAN ME</div><div class="zs">Emergency contact</div><div class="zc">' + c + "</div></div></div></div>";
+        return printer === "ship" ? '<div class="lblset ship">' + h + "</div>" : h;
+      }
+      return '<div class="kitset"><div class="label"><div class="lbrand">eRideID · SCAN TO ACTIVATE</div><div style="width:1.6in;margin:0 auto">' + svg + '</div><div class="code">' + c + '</div><div class="small">Theft Protection + Crash ID</div><div class="small">' + shop + "</div></div>" +
+        '<div class="label mini"><div class="qr">' + svg + '</div><div class="code">' + c + "</div></div>" +
+        '<div class="label helmet"><div class="hl-top">IN A CRASH?<br>SCAN ME</div><div style="width:1.1in;margin:0 auto">' + svg + '</div><div class="code">' + c + "</div></div></div>";
+    };
+    setLabelPage(printer === "zebra" ? "@page{size:2in 1.25in;margin:0}" : printer === "ship" ? "@page{size:4in 6in;margin:0}" : "");
+    var tips = printer === "ship" ? "One 4″ × 6″ label per kit with all 3 stickers. Paper size <b>4 × 6 in</b>, margins <b>None</b>, scale <b>100%</b>." : printer === "zebra" ? "3 labels per kit (main, hidden mini, helmet), kit after kit. Paper size <b>2 × 1.25 in</b>, margins <b>None</b>, scale <b>100%</b>." : "One row per kit on sticker paper. Cut them apart.";
+    return '<div class="row no-print" style="margin-bottom:12px"><h1>Print kit batch #' + esc(batch) + '</h1><span><button class="btn lime" data-action="print">Print ' + list.length + " kit" + (list.length === 1 ? "" : "s") + '</button><a class="btn ghost" href="#/kitorders?tab=preprinted">Back</a></span></div>' +
+      '<div class="row no-print" style="justify-content:flex-start;margin-bottom:6px"><span class="small muted">Printer:</span>' + ptab("zebra", "Label printer (2″ × 1.25″)") + ptab("ship", "Shipping-label printer (4″ × 6″)") + ptab("sheet", "Regular printer") + "</div>" +
+      '<p class="no-print small muted">' + tips + " Put each kit's 3 stickers in a bag with a card that says <b>“Scan the big sticker to activate.”</b> No wallet card in pre-printed kits: it needs the owner's name and serial, so print it after you tap Create (it opens automatically). " +
+      (unusedOnly ? (codes.length > list.length ? 'Showing the ' + list.length + ' unused kits. <a href="' + link(printer, true) + '">Show all ' + codes.length + "</a>." : "") : '<a href="' + link(printer, false) + '">Unused only</a>.') + "</p>" +
+      (list.length ? list.map(set).join("") : '<div class="card empty">Every kit in this batch has been activated.</div>');
+  }
   function vKitOrders(q) {
     var all = S.kitOrders || [], tab = q.tab || "new";
     var lists = { new: all.filter(function (o) { return o.status === "new"; }), waiting: all.filter(function (o) { return o.status === "waiting_rider"; }),
       done: all.filter(function (o) { return o.status === "done"; }), dismissed: all.filter(function (o) { return o.status === "dismissed"; }) };
-    var tabs = [["new", "New"], ["waiting", "Waiting for rider"], ["done", "Set up"], ["dismissed", "Dismissed"]].map(function (t) {
-      return '<a class="btn' + (tab === t[0] ? "" : " ghost") + ' small" href="#/kitorders?tab=' + t[0] + '">' + t[1] + " (" + lists[t[0]].length + ")</a>"; }).join("");
+    lists.preprinted = (S.kitCodes || []).filter(function (k) { return !k.claimed_at; });
+    var tabs = [["new", "New"], ["waiting", "Waiting for rider"], ["done", "Set up"], ["dismissed", "Dismissed"], ["preprinted", "Pre-printed kits"]].map(function (t) {
+      return '<a class="btn' + (tab === t[0] ? "" : " ghost") + ' small" href="#/kitorders?tab=' + t[0] + '">' + t[1] + (t[0] === "preprinted" ? " (" + lists[t[0]].length + " unused)" : " (" + lists[t[0]].length + ")") + "</a>"; }).join("");
     var link = S.shop.kit_slug ? "https://erideid.com/register/?s=" + S.shop.kit_slug : "";
     var row = function (k, v) { return v ? "<tr><th>" + k + "</th><td>" + v + "</td></tr>" : ""; };
     var card = function (o) {
@@ -315,7 +360,7 @@
         : o.status === "waiting_rider" ? '<span class="small muted">Waiting for the rider to add their bike details from the private link.</span> <button class="btn ghost small" data-action="kitdismiss" data-id="' + o.id + '">Dismiss</button>'
         : o.status === "done" && o.bike_id ? '<a class="btn lime" href="#/label/' + o.bike_id + '">Print stickers &amp; wallet card</a>' + (function () { var pl = activePlan(o.bike_id); return pl ? '<a class="btn ghost" href="#/install/' + pl.id + '">Install sheet</a><a class="btn ghost" href="#/certificate/' + pl.id + '">Certificate</a>' : ""; })() + '<a class="btn ghost" href="#/bike/' + o.bike_id + '">Bike</a>'
         : o.status === "dismissed" ? '<button class="btn ghost small" data-action="kitrestore" data-id="' + o.id + '">Restore</button>' : "";
-      return '<div class="card kitorder' + (o.status === "new" ? " new" : "") + '"><div class="row"><h2>' + esc(o.rider_name || o.buyer_name) + (o.is_gift ? ' <span class="pill">🎁 gift from ' + esc(o.buyer_name) + "</span>" : "") +
+      return '<div class="card kitorder' + (o.status === "new" ? " new" : "") + '"><div class="row"><h2>' + esc(o.rider_name || o.buyer_name) + (o.kit_code ? ' <span class="pill">🏷 pre-printed kit · <span class="mono">' + esc(o.kit_code) + "</span> · already paid</span>" : "") + (o.is_gift ? ' <span class="pill">🎁 gift from ' + esc(o.buyer_name) + "</span>" : "") +
         '</h2><span class="small muted">' + esc(when(o.created_at)) + "</span></div>" +
         '<div class="grid2"><table class="kv2">' + row("Bike", bike ? esc(vt + " · " + bike) + (o.color ? " · " + esc(o.color) : "") : '<span class="muted">not given yet</span>') +
         row("Serial", o.serial_number ? '<span class="mono">' + esc(o.serial_number) + "</span>" : (o.status === "waiting_rider" ? "" : '<span class="muted">not given: ask for a photo</span>')) +
@@ -325,6 +370,8 @@
         row(o.is_gift ? "Bought by" : "Order name", esc(o.buyer_name) + (o.buyer_email ? "<br>" + esc(o.buyer_email) : "") + (o.buyer_phone ? "<br>" + esc(o.buyer_phone) : "")) + "</table></div>" +
         '<div class="row" style="justify-content:flex-start;flex-wrap:wrap;margin-top:8px">' + actions + "</div></div>";
     };
+    if (tab === "preprinted") return '<div class="row" style="margin-bottom:12px"><h1>Kit orders</h1><span><button class="btn ghost" data-action="refreshnow">Refresh</button></span></div>' +
+      '<div class="row" style="justify-content:flex-start;flex-wrap:wrap;margin-bottom:10px">' + tabs + "</div>" + preprintedCard();
     var list = lists[tab] || lists.new;
     return '<div class="row" style="margin-bottom:12px"><h1>Kit orders</h1><span><button class="btn ghost" data-action="refreshnow">Refresh</button></span></div>' +
       '<p class="small muted">After paying online, buyers fill in their bike and Crash ID details on your registration page, and they land here. Check the name or email matches a paid order in Square (or Stripe/PayPal), then tap <b>Create bike + plan</b> and print.' +
@@ -1227,6 +1274,7 @@
         case "certificate": body = vCertificate(r.id); break;
         case "card": body = vWalletCard(r.id); break;
         case "kitorders": body = vKitOrders(r.q || {}); break;
+        case "kitprint": body = vKitPrint(r.id, r.q || {}); break;
         case "install": body = vInstallSheet(r.id); break;
         case "inventory": body = vInventory(r.q); break;
         case "item":
@@ -1467,13 +1515,19 @@
       case "closecam": return closeCamera();
       case "print": return window.print();
       case "kitcreate": return act(async function () {
+        var ko = byId(S.kitOrders, id) || {};
         var bid = await rpc("create_from_kit_order", { p_order: id, p_start: today() });
-        await reload(true); location.hash = "#/label/" + bid + "?size=all";
+        await reload(true); location.hash = "#/label/" + bid + (ko.kit_code ? "?size=wallet" : "?size=all");
       }, "Bike and plan set up. Print the stickers and wallet card.");
       case "kitdismiss": return act(async function () {
         if (!confirm("Dismiss this kit order? (Use this for duplicates or orders that weren't paid. You can restore it later.)")) return;
         await rpc("dismiss_kit_order", { p_order: id, p_restore: false }); await reload(true); await render();
       }, "Dismissed.");
+      case "kitmake": return act(async function () {
+        var n = parseInt((document.getElementById("kc-n") || {}).value, 10) || 10;
+        var b = await rpc("create_kit_codes", { p_shop: S.shop.id, p_count: n });
+        await reload(true); location.hash = "#/kitprint/" + b;
+      }, "Kit codes made. Print them.");
       case "kitrestore": return act(async function () { await rpc("dismiss_kit_order", { p_order: id, p_restore: true }); await reload(true); await render(); }, "Restored.");
       case "copykit": return act(async function () {
         var u = a.getAttribute("data-url");

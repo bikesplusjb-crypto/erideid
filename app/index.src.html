@@ -129,6 +129,8 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .lblset.ship{width:4in;height:6in;box-sizing:border-box;padding:.2in .25in;display:grid;grid-template-columns:1fr;justify-items:center;align-content:start;gap:.1in;border:1px dashed #999;background:#fff}
 .lblset.ship .zwrap{margin:0;border:1px dashed #bbb}
 .lblset.sheet .label{display:inline-block;vertical-align:top;margin-right:14px}
+.kitset{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;margin-bottom:14px;break-inside:avoid;page-break-inside:avoid}
+.lblset.ship+.lblset.ship{margin-top:14px}
 .zl{width:2in;height:1.25in;box-sizing:border-box;padding:.07in;display:flex;align-items:center;gap:.07in;overflow:hidden;background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif}
 .zl .q{width:1.08in;height:1.08in;flex:none}.zl .q svg{width:100%;height:100%;display:block}
 .zl .t{flex:1;min-width:0;line-height:1.1}
@@ -212,7 +214,7 @@ fieldset.consent{border:1px solid #e2e2dd;border-radius:10px;padding:8px 12px;ma
   .zwrap{border:0;margin:0;display:block;break-after:page;page-break-after:always}
   .zwrap:last-child{break-after:auto;page-break-after:auto}
   .wc4x6{height:5.95in;overflow:hidden;break-after:avoid}
-  .lblset.ship{border:0}.lblset.ship .zwrap{break-after:auto;page-break-after:auto;border:1px dashed #bbb}
+  .lblset.ship{border:0;break-after:page;page-break-after:always}.lblset.ship:last-child{break-after:auto;page-break-after:auto}.lblset.ship+.lblset.ship{margin-top:0}.lblset.ship .zwrap{break-after:auto;page-break-after:auto;border:1px dashed #bbb}
 }
 </style>
 </head>

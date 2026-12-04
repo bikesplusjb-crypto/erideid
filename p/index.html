@@ -111,6 +111,19 @@ a{color:#0E7C70}
       main.innerHTML = '<div class="card"><h1>Sticker not found</h1><p>This passport code isn\'t registered with eRideID' + (code ? " (" + esc(code) + ")" : "") + ".</p><p class=\"small muted\">Check the code printed under the QR code. If you're buying a used bike and its sticker isn't found or looks tampered with, ask the seller for proof of ownership.</p></div>";
       return;
     }
+    if (b.status === "activate" || b.status === "pending") {
+      document.title = "Activate your kit · eRideID";
+      var callShop = b.shop_phone ? 'Questions? Call or text <a href="tel:' + esc(String(b.shop_phone).replace(/[^0-9+]/g, "")) + '">' + esc(b.shop_phone) + "</a>." : "";
+      main.innerHTML = b.status === "pending"
+        ? '<div class="card ok"><h1>Kit activated ✓</h1><p>' + esc(b.shop) + " is setting up this bike's record. This page will show the bike once it's done (usually within a day).</p><p class=\"small muted\">" + callShop + "</p></div>"
+        : '<div class="card ok"><h1>Activate your Theft Protection kit</h1><p>This sticker is from a kit sold by <b>' + esc(b.shop) + "</b>. It isn't on a bike yet.</p>" +
+          '<p>Takes 2 minutes: tell us about the bike and who to call if the rider is hurt.</p>' +
+          (b.can_activate === false ? '<p><b>Online activation is paused.</b> ' + callShop + "</p>"
+            : '<a class="callbtn" style="background:#15803D" href="' + (b.sample ? "/register/?k=EBP-SAMPLE0001&demo=1" : "/register/?k=" + encodeURIComponent(b.code)) + '">Activate my kit →</a>') +
+          '<p class="small muted" style="margin-top:10px">Code: ' + esc(b.code) + ". " + callShop + "</p>" +
+          "<p class=\"small muted\">Found this sticker on a bike someone is selling? It was never activated, so it doesn't prove ownership.</p></div>";
+      return;
+    }
     document.title = (b.status === "stolen" ? "REPORTED STOLEN · " : "") + b.vehicle + " · eRideID";
     if (b.status === "stolen") {
       main.innerHTML = '<div class="card stolen" role="alert"><h1>⚠ REPORTED STOLEN</h1><p>This ' + esc((KIND[b.vehicle_type] || "bike").toLowerCase()) + " was reported stolen" + (b.reported_at ? " on <b>" + esc(day(b.reported_at)) + "</b>" : "") + (b.police_report_filed ? " and a police report was filed" : "") + ".</p>" +
@@ -128,7 +141,11 @@ a{color:#0E7C70}
   }
   var demo = params.get("demo");
   var SAMPLE = { code: "EBP-SAMPLE0001", vehicle: "Aventon Level.2", vehicle_type: "ebike", color: "Matte black", year: 2024, shop: "Sample Bike Shop", shop_phone: "(555) 010-0199", sample: true };
-  if (demo === "ok" || demo === "stolen") {
+  if (demo === "activate") {
+    render({ status: "activate", code: "EBP-SAMPLE0001", shop: "Sample Bike Shop", shop_phone: "(555) 010-0199", sample: true });
+    main.insertAdjacentHTML("afterbegin", '<div class="samplebar">SAMPLE · a pre-printed kit before it\'s activated</div>');
+  }
+  else if (demo === "ok" || demo === "stolen") {
     var d = Object.assign({}, SAMPLE);
     if (demo === "stolen") { d.status = "stolen"; d.reported_at = new Date(Date.now() - 3 * 864e5).toISOString(); d.police_report_filed = true; }
     else { d.status = "registered"; d.protected_until = new Date(Date.now() + 700 * 864e5).toISOString().slice(0, 10); d.crash = { name: "Maria", relation: "Wife", phone: "(555) 010-0142", note: "Allergic to penicillin." }; }

@@ -130,6 +130,44 @@ button.go:disabled{opacity:.6}.err{background:#FFF1F1;border:1px solid #F3C2C2;c
     }).catch(function () { main.innerHTML = '<div class="msg"><h1>Couldn\'t load this page</h1><p>Check your connection and try again.</p></div>'; });
     return;
   }
+  var kit = (qs.get("k") || "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 14);
+  if (kit) {
+    var demoKit = qs.get("demo") === "1";
+    var showKit = function (d) {
+      if (d.status === "registered" || d.status === "stolen") { location.replace("/p/?c=" + encodeURIComponent(kit)); return; }
+      if (d.status === "pending") { main.innerHTML = '<div class="msg"><p class="shop">' + esc(d.shop) + '</p><h1>This kit is already activated</h1><p>' + esc(d.shop) + ' is setting it up. Not you? ' + (d.shop_phone ? "Call or text " + tel(d.shop_phone) + "." : "Contact the shop.") + "</p></div>"; return; }
+      if (d.status !== "activate") { main.innerHTML = '<div class="msg"><h1>Kit code not found</h1><p>Check the code under the QR on the big sticker (it starts with EBP-).</p></div>'; return; }
+      main.innerHTML = '<p class="shop">' + esc(d.shop) + '</p><h1>Activate your kit</h1><p class="lead">Kit <b>' + esc(kit) + '</b>. Two minutes of details and ' + esc(d.shop) + ' turns on your Theft Protection and Crash ID. Your stickers start working as soon as it\'s set up.</p>' +
+        '<form class="reg" novalidate><div class="err" style="display:none"></div>' +
+        '<div class="sec"><h2>You (the rider)</h2>' +
+        '<label for="bn">Your name</label><input id="bn" name="buyer_name" maxlength="120" autocomplete="name" required>' +
+        '<div class="two"><div><label for="be">Email</label><input id="be" name="buyer_email" type="email" maxlength="200" autocomplete="email"></div>' +
+        '<div><label for="bp">Phone</label><input id="bp" name="buyer_phone" type="tel" maxlength="40" autocomplete="tel"></div></div></div>' +
+        bikeFields() + crashFields() +
+        '<div class="sec"><label for="nt">Anything else the shop should know? (optional)</label><textarea id="nt" name="note" maxlength="500"></textarea></div>' +
+        '<button class="go" type="submit">Activate my kit</button><p class="fine">Theft Protection is a registration and stolen-bike reporting service, not insurance.</p></form>';
+      wire(main.querySelector("form"), function (p) {
+        if (!p.buyer_name) return Promise.reject(new Error("Add your name."));
+        if (!p.buyer_email && !p.buyer_phone) return Promise.reject(new Error("Add your email or phone so the shop can reach you."));
+        if (!p.brand) return Promise.reject(new Error("Add the bike's brand."));
+        p.rider_name = p.buyer_name; p.rider_email = p.buyer_email; p.rider_phone = p.buyer_phone; p.is_gift = false; p.kit_code = kit;
+        if (demoKit) { doneKit({ shop: d.shop, shop_phone: d.shop_phone }); return Promise.resolve(); }
+        return rpc("public_kit_register", { p_slug: "", p: p }).then(function (r) {
+          if (r.order) { try { fetch(CFG.url + "/functions/v1/alerts", { method: "POST", headers: { "apikey": CFG.key, "Authorization": "Bearer " + CFG.key, "Content-Type": "application/json" }, body: JSON.stringify({ kind: "kit_order", order_id: r.order }), keepalive: true }).catch(function () {}); } catch (e) {} }
+          doneKit(r);
+        });
+      });
+    };
+    var doneKit = function (r) {
+      window.scrollTo(0, 0);
+      main.innerHTML = '<div class="done"><p class="shop">' + esc(r.shop) + '</p><h1>Kit activated ✓</h1>' +
+        '<h2 style="font-size:18px;margin-top:18px">What happens next</h2><ol class="steps2"><li>' + esc(r.shop) + ' sets up your bike\'s record (usually within a day).</li><li>Put the big sticker on the frame, the small one somewhere hidden, and the helmet sticker on your helmet.</li><li>Scan the big sticker any time. Once it shows your bike, you\'re protected.</li></ol>' +
+        '<p>Questions or a typo? ' + (r.shop_phone ? "Call or text " + tel(r.shop_phone) + "." : "Contact the shop.") + '</p><p class="fine">If the bike is ever stolen: call the police, then the shop, the same day.</p></div>';
+    };
+    if (demoKit) showKit({ status: "activate", shop: "Sample Bike Shop", shop_phone: "(555) 010-0199" });
+    else rpc("public_bike", { p_code: kit }).then(showKit).catch(function () { main.innerHTML = '<div class="msg"><h1>Couldn\'t load this page</h1><p>Check your connection and try again.</p></div>'; });
+    return;
+  }
   if (!slug) { main.innerHTML = '<div class="msg"><h1>Register your kit</h1><p>Use the link from your bike shop.</p></div>'; return; }
   rpc("public_kit_page", { p_slug: slug }).then(function (d) {
     if (d.status === "unknown") { main.innerHTML = '<div class="msg"><h1>Page not found</h1><p>Check the link with your bike shop.</p></div>'; return; }
