@@ -47,7 +47,9 @@ a{color:#0E7C70}
 <!--CONFIG-->
   var main = document.getElementById("main");
   var params = new URLSearchParams(location.search);
-  var code = (params.get("c") || "").trim().toUpperCase();
+  var pathCode = (location.pathname.match(/^\/p\/(EBP-[0-9A-F]{10})\/?$/i) || [])[1];
+  var code = (params.get("c") || pathCode || "").trim().toUpperCase();
+  var SHORT_QR = false; // see app.js passportQR
   var FAMILY_ALERTS = false; // ride check-ins + crash alerts to the owner: built (sql/035), switched off until the owner says go
   function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function rpc(name, args) {
@@ -147,7 +149,7 @@ a{color:#0E7C70}
       g.fillStyle = "#0B1B2B"; fit(b.vehicle || "Bike", W - 120, 92, "900"); g.fillText(b.vehicle || "Bike", W / 2, 390);
       var sub = [b.color, b.year].filter(Boolean).join(" · "); if (sub) { g.fillStyle = "#2B3A4A"; fit(sub, W - 120, 54, "600"); g.fillText(sub, W / 2, 470); }
       var box = 470, bx = (W - box) / 2, by = 530;
-      var qr = qrcode(0, "M"); qr.addData("https://erideid.com/p/?c=" + b.code); qr.make();
+      var qr = qrcode(0, "M"); if (SHORT_QR && /^EBP-[0-9A-F]{10}$/.test(b.code)) qr.addData("HTTPS://ERIDEID.COM/P/" + b.code, "Alphanumeric"); else qr.addData("https://erideid.com/p/?c=" + b.code); qr.make();
       var n = qr.getModuleCount(), cell = Math.floor((box - 40) / n), off = Math.floor((box - cell * n) / 2);
       g.fillStyle = "#000"; for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (qr.isDark(r, c)) g.fillRect(bx + off + c * cell, by + off + r * cell, cell, cell);
       g.fillStyle = "#2B3A4A"; g.font = "600 36px " + F; g.fillText("Scan for details · " + b.code, W / 2, by + box + 40);

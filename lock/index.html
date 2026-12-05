@@ -63,7 +63,8 @@ h1{font-size:28px;line-height:1.15;margin:0 0 8px}
   g.font = "500 44px -apple-system, Helvetica, Arial, sans-serif"; g.fillStyle = "#C9D4DE"; g.fillText("to call my emergency contact", W / 2, top + 340);
   var box = 640, bx = (W - box) / 2, by = top + 410;
   g.fillStyle = "#fff"; rr(bx, by, box, box, 40); g.fill();
-  var qr = qrcode(0, "M"); qr.addData("https://erideid.com/p/?c=" + code); qr.make();
+  var SHORT_QR = false; // see app.js passportQR
+  var qr = qrcode(0, "M"); if (SHORT_QR) qr.addData("HTTPS://ERIDEID.COM/P/" + code, "Alphanumeric"); else qr.addData("https://erideid.com/p/?c=" + code); qr.make();
   var n = qr.getModuleCount(), pad = 44, cell = Math.floor((box - pad * 2) / n), off = Math.floor((box - cell * n) / 2);
   g.fillStyle = "#000";
   for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (qr.isDark(r, c)) g.fillRect(bx + off + c * cell, by + off + r * cell, cell, cell);

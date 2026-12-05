@@ -116,6 +116,15 @@
   function money(n) { return "$" + Number(n || 0).toFixed(2); }
   function stolenPill(b) { return b && theftOf(b.id) ? ' <span class="pill stolen">STOLEN</span>' : ""; }
   var PASSPORT_URL = "https://erideid.com/p/?c=";
+  // Short QR: HTTPS://ERIDEID.COM/P/EBP-… in capitals packs into a 25×25 QR (vs 29×29), so each square prints bigger.
+  // Off until erideid.com answers at /P/ (Render rewrite /P/* → /p/index.html). Old stickers keep working either way.
+  var SHORT_QR = false;
+  function passportQR(code, cell, margin) {
+    if (!window.qrcode) return "";
+    var qr = window.qrcode(0, "M"), c = String(code || "").toUpperCase();
+    if (SHORT_QR && /^EBP-[0-9A-F]{10}$/.test(c)) qr.addData("HTTPS://ERIDEID.COM/P/" + c, "Alphanumeric"); else qr.addData(PASSPORT_URL + encodeURIComponent(code));
+    qr.make(); return qr.createSvgTag({ cellSize: cell || 5, margin: margin == null ? 1 : margin, scalable: true });
+  }
   function statusPill(s) { return '<span class="pill s-' + esc(s) + '">' + esc(L.statusLabel(s)) + "</span>"; }
   function estPill(s) { return '<span class="pill e-' + esc(s) + '">' + esc(L.ESTIMATE_STATUS[s] || s) + "</span>"; }
   function flags(t) { return (t.safety_flag ? ' <span class="safety" title="Safety concern">SAFETY</span>' : "") + (t.priority === "rush" ? ' <span class="rush">RUSH</span>' : ""); }
@@ -322,7 +331,7 @@
     if (printer !== "sheet" && printer !== "ship") printer = "zebra";
     var link = function (p, all) { return "#/kitprint/" + batch + "?printer=" + p + (all ? "&all=1" : ""); };
     var ptab = function (p, txt) { return '<a class="btn' + (printer === p ? "" : " ghost") + ' small" href="' + link(p, !unusedOnly) + '">' + txt + "</a>"; };
-    var qrOf = function (code) { if (!window.qrcode) return ""; var qr = window.qrcode(0, "M"); qr.addData(PASSPORT_URL + encodeURIComponent(code)); qr.make(); return qr.createSvgTag({ cellSize: 5, margin: 1, scalable: true }); };
+    var qrOf = function (code) { return passportQR(code, 5, 1); };
     var shop = esc(S.shop.name), z = printer !== "sheet", phone = esc(S.shop.contact_phone || "");
     // Fill-in wallet sticker: owner writes their name and serial by pen. Goes on the back of a business card.
     var wallet = function (svg, c) {
@@ -845,8 +854,7 @@
     var p = (S.plans || []).filter(function (x) { return x.id === id; })[0]; if (!p) return notFound();
     var b = bikeById(p.bike_id); if (!b) return notFound();
     var c = byId(S.customers, b.customer_id) || {};
-    var url = PASSPORT_URL + encodeURIComponent(b.passport_code), svg = "";
-    if (window.qrcode) { var qr = window.qrcode(0, "M"); qr.addData(url); qr.make(); svg = qr.createSvgTag({ cellSize: 4, margin: 1, scalable: true }); }
+    var svg = passportQR(b.passport_code, 4, 1);
     var row = function (k, v) { return v ? "<tr><th>" + k + "</th><td>" + v + "</td></tr>" : ""; };
     return '<div class="row no-print" style="margin-bottom:12px"><h1>Certificate</h1><span><button class="btn lime" data-action="print">Print</button><a class="btn ghost" href="#/card/' + p.id + '">Wallet card</a>' + (p.owner_installed ? '<a class="btn ghost" href="#/install/' + p.id + '">Install sheet</a>' : "") + '<a class="btn ghost" href="#/bike/' + b.id + '">Back to bike</a></span></div>' +
       '<div class="cert"><div class="cert-head"><div><div class="cert-shop">' + esc(S.shop.name) + "</div>" + (S.shop.contact_phone ? '<div class="small">' + esc(S.shop.contact_phone) + "</div>" : "") +
@@ -911,8 +919,7 @@
   // Credit-card-size wallet card for a bike. With a plan: Theft Protection + end date; without: Registered.
   function walletCardHtml(b, p) {
     var c = byId(S.customers, b.customer_id) || {};
-    var url = PASSPORT_URL + encodeURIComponent(b.passport_code), svg = "";
-    if (window.qrcode) { var qr = window.qrcode(0, "M"); qr.addData(url); qr.make(); svg = qr.createSvgTag({ cellSize: 4, margin: 1, scalable: true }); }
+    var svg = passportQR(b.passport_code, 4, 1);
     var bike = [b.brand, b.model].filter(Boolean).join(" ") || bikeName(b);
     var line = function (k, v) { return v ? '<div class="wc-l"><span>' + k + "</span><b>" + v + "</b></div>" : ""; };
     var phone = S.shop.contact_phone ? esc(S.shop.contact_phone) : "";
@@ -988,16 +995,16 @@
     q = q || {};
     var kind = { main: "main", mini: "mini", helmet: "helmet", wallet: "wallet" }[q.size] || "all";
     var printer = q.printer || (function () { try { return localStorage.getItem("ebp.labelPrinter"); } catch (e) { return null; } })() || "zebra";
-    if (printer !== "sheet" && printer !== "ship") printer = "zebra";
+    if (printer !== "sheet" && printer !== "ship" && printer !== "round") printer = "zebra";
     try { localStorage.setItem("ebp.labelPrinter", printer); } catch (e) {}
-    var url = PASSPORT_URL + encodeURIComponent(b.passport_code), svg = "";
-    if (window.qrcode) { var qr = window.qrcode(0, "M"); qr.addData(url); qr.make(); svg = qr.createSvgTag({ cellSize: 5, margin: 1, scalable: true }); }
+    if (printer === "round" && kind === "wallet") kind = "all";
+    var svg = passportQR(b.passport_code, 5, 1);
     svg = svg || '<p class="banner err">QR library did not load.</p>';
     var link = function (k, p) { return "#/label/" + id + "?size=" + k + "&printer=" + p; };
     var tab = function (k, txt) { return '<a class="btn' + (kind === k ? "" : " ghost") + ' small" href="' + link(k, printer) + '">' + txt + "</a>"; };
     var ptab = function (p, txt) { return '<a class="btn' + (printer === p ? "" : " ghost") + ' small" href="' + link(kind, p) + '">' + txt + "</a>"; };
     var tabs = '<div class="row no-print" style="justify-content:flex-start;margin-bottom:6px">' + tab("all", "All 4") + tab("main", "Main sticker") + tab("mini", "Hidden mini sticker") + tab("helmet", "Helmet sticker") + tab("wallet", printer === "zebra" ? "Wallet sticker" : "Wallet card") + (function () { var pl = activePlan(id); return pl ? '<a class="btn ghost small" href="#/certificate/' + pl.id + '">Certificate</a>' : ""; })() + "</div>" +
-      '<div class="row no-print" style="justify-content:flex-start;margin-bottom:8px"><span class="small muted">Printer:</span>' + ptab("zebra", "Label printer (2″ × 1.25″)") + ptab("ship", "Shipping-label printer (4″ × 6″)") + ptab("sheet", "Regular printer") + "</div>";
+      '<div class="row no-print" style="justify-content:flex-start;margin-bottom:8px"><span class="small muted">Printer:</span>' + ptab("zebra", "Label printer (2″ × 1.25″)") + ptab("ship", "Shipping-label printer (4″ × 6″)") + ptab("round", "Round labels (2″)") + ptab("sheet", "Regular printer") + "</div>";
     var plan = activePlan(id);
     if (kind === "wallet" && printer === "ship") {
       setLabelPage("@page{size:4in 6in;margin:0}");
@@ -1017,7 +1024,7 @@
       helmet: "Goes on the back of the rider's helmet. In a crash the rider and bike can end up apart: this sticker opens the same page, with the <b>Call emergency contact</b> button" + (b.crash_public ? "" : ' <b>once you turn on Crash ID</b> on the <a href="#/bike/' + id + '">bike page</a>') + "."
     }[kind];
     var buy = '<p class="no-print small muted">Not sure what printer or labels to buy? See <a href="#/settings">Settings → What to buy for stickers</a>.</p>';
-    var tips = buy + (printer === "ship" ? '<p class="no-print small muted">All 4 print together on <b>one 4″ × 6″ label</b>. Cut them apart with scissors. In the print window choose your label printer, paper size <b>4 × 6 in</b>, margins <b>None</b>, scale <b>100%</b>. Shipping labels are usually heat-sensitive paper that fades in the sun: fine for testing or indoor use, not for bikes.</p>' : printer === "zebra" ? '<p class="no-print small muted">In the print window choose your Zebra, paper size <b>2 × 1.25 in</b>, margins <b>None</b>, scale <b>100%</b>. One sticker prints per label.</p>' : '<p class="no-print small muted">Prints at true size on regular paper. Use sticker paper and cut it out.</p>');
+    var tips = buy + (printer === "round" ? '<p class="no-print small muted">For <b>2″ round die-cut labels</b> on your label printer. In the print window: paper size <b>2 × 2 in</b>, margins <b>None</b>, scale <b>100%</b>. One sticker per label. "All" prints the main, hidden and helmet stickers (the wallet sticker isn\'t round: print it from the 2″ × 1.25″ tab).</p>' : printer === "ship" ? '<p class="no-print small muted">All 4 print together on <b>one 4″ × 6″ label</b>. Cut them apart with scissors. In the print window choose your label printer, paper size <b>4 × 6 in</b>, margins <b>None</b>, scale <b>100%</b>. Shipping labels are usually heat-sensitive paper that fades in the sun: fine for testing or indoor use, not for bikes.</p>' : printer === "zebra" ? '<p class="no-print small muted">In the print window choose your Zebra, paper size <b>2 × 1.25 in</b>, margins <b>None</b>, scale <b>100%</b>. One sticker prints per label.</p>' : '<p class="no-print small muted">Prints at true size on regular paper. Use sticker paper and cut it out.</p>');
     var code = esc(b.passport_code), html;
     var one = function (k) {
       var save = kind; kind = k;
@@ -1025,6 +1032,13 @@
     };
     var build = function () {
     var html;
+    if (printer === "round") {
+      var ring = { main: "SCAN IF STOLEN · eRideID · REGISTERED BIKE ·", helmet: "IN A CRASH? SCAN ME · EMERGENCY CONTACT ·", mini: "eRideID · SCAN TO CHECK THIS BIKE ·" }[kind] || "eRideID ·";
+      return '<div class="rwrap"><div class="rl' + (kind === "mini" ? " rmini" : "") + '"><svg class="rring" viewBox="0 0 200 200" aria-hidden="true"><defs><path id="rp' + kind + '" d="M100,100 m0,-82 a82,82 0 1,1 0,164 a82,82 0 1,1 0,-164"></path></defs>' +
+        '<circle cx="100" cy="100" r="97" fill="none" stroke="#000" stroke-width="2"></circle>' +
+        '<text font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="15" fill="#000"><textPath href="#rp' + kind + '" startOffset="0" textLength="508" lengthAdjust="spacing">' + esc(ring) + "</textPath></text></svg>" +
+        '<div class="rq">' + svg + '</div><div class="rc">' + code + "</div></div></div>";
+    }
     if (printer === "zebra" || printer === "ship") {
       if (kind === "wallet") {
         var cw = byId(S.customers, b.customer_id) || {}, bk = [b.brand, b.model].filter(Boolean).join(" ") || bikeName(b);
@@ -1046,11 +1060,11 @@
     }
     return html;
     };
-    setLabelPage(printer === "zebra" ? "@page{size:2in 1.25in;margin:0}" : printer === "ship" ? "@page{size:4in 6in;margin:0}" : "");
-    html = kind === "all" ? '<div class="lblset ' + printer + '">' + one("main") + one("mini") + one("helmet") + (printer !== "sheet" ? one("wallet") : "") + "</div>" + (printer === "sheet" ? walletCardHtml(b, plan) : "") : build();
+    setLabelPage(printer === "zebra" ? "@page{size:2in 1.25in;margin:0}" : printer === "ship" ? "@page{size:4in 6in;margin:0}" : printer === "round" ? "@page{size:2in 2in;margin:0}" : "");
+    html = kind === "all" ? '<div class="lblset ' + printer + '">' + one("main") + one("mini") + one("helmet") + (printer !== "sheet" && printer !== "round" ? one("wallet") : "") + "</div>" + (printer === "sheet" ? walletCardHtml(b, plan) : "") : build();
     if (printer === "ship" && kind !== "all") html = '<div class="lblset ship">' + html + "</div>";
     var title = { all: "Print stickers", main: "Main sticker", mini: "Hidden mini sticker", helmet: "Helmet sticker", wallet: "Wallet sticker" }[kind];
-    return '<div class="row no-print" style="margin-bottom:12px"><h1>' + title + '</h1><span><button class="btn lime" data-action="print">' + (kind === "all" ? "Print all 4" : "Print label") + '</button><a class="btn ghost" href="#/bike/' + id + '">Back to bike</a></span></div>' + tabs + '<p class="no-print muted small">' + help + "</p>" + tips + html;
+    return '<div class="row no-print" style="margin-bottom:12px"><h1>' + title + '</h1><span><button class="btn lime" data-action="print">' + (kind === "all" ? (printer === "round" ? "Print all 3" : "Print all 4") : "Print label") + '</button><a class="btn ghost" href="#/bike/' + id + '">Back to bike</a></span></div>' + tabs + '<p class="no-print muted small">' + help + "</p>" + tips + html;
   }
 
   /* ----- inventory ----- */
