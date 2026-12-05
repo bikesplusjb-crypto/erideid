@@ -13302,7 +13302,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
      Crashes and unexpected save failures are sent to client_errors so the software
      owner sees them on the Admin page. Never sends form contents or customer data:
      only the error message, the page (#/route, no query) and the browser. */
-  var APP_VERSION = "79a8eda5", reported = 0, lastReport = "";
+  var APP_VERSION = "3164bd3f", reported = 0, lastReport = "";
   function reportError(kind, err) {
     try {
       if (!sb || !S.user || reported >= 10) return;
@@ -13587,11 +13587,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     if (!codes.length) return notFound();
     var unusedOnly = q.all !== "1", list = unusedOnly ? codes.filter(function (k) { return !k.claimed_at; }) : codes;
     var printer = q.printer || (function () { try { return localStorage.getItem("ebp.labelPrinter"); } catch (e) { return null; } })() || "zebra";
-    if (printer !== "sheet" && printer !== "ship") printer = "zebra";
+    if (printer !== "sheet" && printer !== "ship" && printer !== "round") printer = "zebra";
     var link = function (p, all) { return "#/kitprint/" + batch + "?printer=" + p + (all ? "&all=1" : ""); };
     var ptab = function (p, txt) { return '<a class="btn' + (printer === p ? "" : " ghost") + ' small" href="' + link(p, !unusedOnly) + '">' + txt + "</a>"; };
     var qrOf = function (code) { return passportQR(code, 5, 1); };
-    var shop = esc(S.shop.name), z = printer !== "sheet", phone = esc(S.shop.contact_phone || "");
+    var shop = esc(S.shop.name), z = printer === "zebra" || printer === "ship", phone = esc(S.shop.contact_phone || "");
     // Fill-in wallet sticker: owner writes their name and serial by pen. Goes on the back of a business card.
     var wallet = function (svg, c) {
       return '<div class="zwrap"><div class="zl zw zfill"><div class="q">' + svg + '</div><div class="t"><div class="zr">THEFT PROTECTION</div>' +
@@ -13600,6 +13600,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     };
     var set = function (k) {
       var svg = qrOf(k.code) || '<p class="banner err">QR library did not load.</p>', c = esc(k.code), h;
+      if (printer === "round") return roundLabel("activate", svg, c) + roundLabel("mini", svg, c) + roundLabel("helmet", svg, c);
       if (z) {
         h = '<div class="zwrap"><div class="zl"><div class="q">' + svg + '</div><div class="t"><div class="zb">eRideID</div><div class="zr">SCAN TO ACTIVATE</div><div class="zs">Theft Protection + Crash ID</div><div class="zc">' + c + '</div><div class="zs zshop">' + shop + "</div></div></div></div>" +
           '<div class="zwrap"><div class="zl mini"><div class="q">' + svg + '</div><div class="zc">' + c + "</div></div></div>" +
@@ -13610,10 +13611,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         '<div class="label mini"><div class="qr">' + svg + '</div><div class="code">' + c + "</div></div>" +
         '<div class="label helmet"><div class="hl-top">IN A CRASH?<br>SCAN ME</div><div style="width:1.1in;margin:0 auto">' + svg + '</div><div class="code">' + c + "</div></div>" + wallet(svg, c) + "</div>";
     };
-    setLabelPage(printer === "zebra" ? "@page{size:2in 1.25in;margin:0}" : printer === "ship" ? "@page{size:4in 6in;margin:0}" : "");
-    var tips = printer === "ship" ? "One 4″ × 6″ label per kit with all 4 stickers. Paper size <b>4 × 6 in</b>, margins <b>None</b>, scale <b>100%</b>." : printer === "zebra" ? "4 labels per kit (main, hidden mini, helmet, fill-in wallet sticker), kit after kit. Paper size <b>2 × 1.25 in</b>, margins <b>None</b>, scale <b>100%</b>." : "One row per kit on sticker paper. Cut them apart.";
+    setLabelPage(printer === "zebra" ? "@page{size:2in 1.25in;margin:0}" : printer === "ship" ? "@page{size:4in 6in;margin:0}" : printer === "round" ? "@page{size:2in 2in;margin:0}" : "");
+    var tips = printer === "round" ? "3 round stickers per kit on <b>2″ round die-cut labels</b> (activate, hidden, helmet). Paper size <b>2 × 2 in</b>, margins <b>None</b>, scale <b>100%</b>. Print the wallet stickers from the 2″ × 1.25″ tab." : printer === "ship" ? "One 4″ × 6″ label per kit with all 4 stickers. Paper size <b>4 × 6 in</b>, margins <b>None</b>, scale <b>100%</b>." : printer === "zebra" ? "4 labels per kit (main, hidden mini, helmet, fill-in wallet sticker), kit after kit. Paper size <b>2 × 1.25 in</b>, margins <b>None</b>, scale <b>100%</b>." : "One row per kit on sticker paper. Cut them apart.";
     return '<div class="row no-print" style="margin-bottom:12px"><h1>Print kit batch #' + esc(batch) + '</h1><span><button class="btn lime" data-action="print">Print ' + list.length + " kit" + (list.length === 1 ? "" : "s") + '</button><a class="btn ghost" href="#/kitorders?tab=preprinted">Back</a></span></div>' +
-      '<div class="row no-print" style="justify-content:flex-start;margin-bottom:6px"><span class="small muted">Printer:</span>' + ptab("zebra", "Label printer (2″ × 1.25″)") + ptab("ship", "Shipping-label printer (4″ × 6″)") + ptab("sheet", "Regular printer") + "</div>" +
+      '<div class="row no-print" style="justify-content:flex-start;margin-bottom:6px"><span class="small muted">Printer:</span>' + ptab("zebra", "Label printer (2″ × 1.25″)") + ptab("ship", "Shipping-label printer (4″ × 6″)") + ptab("round", "Round labels (2″)") + ptab("sheet", "Regular printer") + "</div>" +
       '<p class="no-print small muted">' + tips + " Put each kit's stickers in a bag with a blank business card and a note: <b>“Scan the big sticker to activate.”</b> The wallet sticker has blank lines: the owner writes their name and serial in pen and sticks it on the business card. (After you tap Create you can also print a filled-in one.) " +
       (unusedOnly ? (codes.length > list.length ? 'Showing the ' + list.length + ' unused kits. <a href="' + link(printer, true) + '">Show all ' + codes.length + "</a>." : "") : '<a href="' + link(printer, false) + '">Unused only</a>.') + "</p>" +
       (list.length ? list.map(set).join("") : '<div class="card empty">Every kit in this batch has been activated.</div>');
@@ -14135,6 +14136,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       '<tr><th>Label printer</th><td><b>Zebra GX430t</b> (300 dpi, <b>thermal transfer</b>). Refurbished is fine. The ZD421t, ZD220t or TSC TE200 also work.</td></tr>' +
       '<tr><th>Ribbon</th><td><b>Zebra 5095 resin</b>, part <span class="mono">05095GS06407</span> (2.52″ × 242′, ½″ core). Must say <b>resin</b>, not wax.</td></tr>' +
       '<tr><th>Labels</th><td><b>2″ × 1.25″ polypropylene or polyester, thermal transfer</b>, 1″ core. Paper labels peel and fade outdoors.</td></tr>' +
+      '<tr><th>Round labels (optional)</th><td><b>2″ diameter circles, polyester, thermal transfer, 1″ core, gap between labels</b>. Same printer and resin ribbon. Choose "Round labels (2″)" on the print screen. Brands sell these as custom die-cut rolls: ask OnlineLabels or Uline for those exact specs.</td></tr>' +
       '<tr><th>Wallet card</th><td>Card stock on any regular printer, or print the wallet sticker and stick it on the back of a business card.</td></tr>' +
       '<tr><th>Scanner</th><td>Any USB or Bluetooth barcode scanner that reads QR codes, or just use the phone camera (📷 Scan).</td></tr>' +
       '<tr><th>Don\'t buy</th><td><b>Direct thermal</b> printers or labels (they fade in the sun), Brother/Dymo tape makers (expensive, too narrow), and app-only printers like NIIMBOT (can\'t print from eRideID).</td></tr>' +
@@ -14244,6 +14246,14 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
 
   // Label sizes. "zebra" = one 2" x 1.25" label per page (Zebra / any thermal label printer); "sheet" = regular printer.
+  // 2" round sticker: QR in the middle, message around the ring. kind: main | helmet | mini | activate. code is already escaped.
+  function roundLabel(kind, svg, code) {
+    var ring = { main: "SCAN IF STOLEN · eRideID · REGISTERED BIKE ·", helmet: "IN A CRASH? SCAN ME · EMERGENCY CONTACT ·", mini: "eRideID · SCAN TO CHECK THIS BIKE ·", activate: "SCAN TO ACTIVATE · THEFT PROTECTION + CRASH ID ·" }[kind] || "eRideID ·";
+    return '<div class="rwrap"><div class="rl' + (kind === "mini" ? " rmini" : "") + '"><svg class="rring" viewBox="0 0 200 200" aria-hidden="true"><defs><path id="rp' + kind + '" d="M100,100 m0,-82 a82,82 0 1,1 0,164 a82,82 0 1,1 0,-164"></path></defs>' +
+      '<circle cx="100" cy="100" r="97" fill="none" stroke="#000" stroke-width="2"></circle>' +
+      '<text font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="' + (kind === "activate" ? 13.5 : 15) + '" fill="#000"><textPath href="#rp' + kind + '" startOffset="0" textLength="508" lengthAdjust="spacing">' + esc(ring) + "</textPath></text></svg>" +
+      '<div class="rq">' + svg + '</div><div class="rc">' + code + "</div></div></div>";
+  }
   function setLabelPage(css) {
     var el = document.getElementById("lblpage");
     if (!el) { el = document.createElement("style"); el.id = "lblpage"; document.head.appendChild(el); }
@@ -14291,13 +14301,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     };
     var build = function () {
     var html;
-    if (printer === "round") {
-      var ring = { main: "SCAN IF STOLEN · eRideID · REGISTERED BIKE ·", helmet: "IN A CRASH? SCAN ME · EMERGENCY CONTACT ·", mini: "eRideID · SCAN TO CHECK THIS BIKE ·" }[kind] || "eRideID ·";
-      return '<div class="rwrap"><div class="rl' + (kind === "mini" ? " rmini" : "") + '"><svg class="rring" viewBox="0 0 200 200" aria-hidden="true"><defs><path id="rp' + kind + '" d="M100,100 m0,-82 a82,82 0 1,1 0,164 a82,82 0 1,1 0,-164"></path></defs>' +
-        '<circle cx="100" cy="100" r="97" fill="none" stroke="#000" stroke-width="2"></circle>' +
-        '<text font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="15" fill="#000"><textPath href="#rp' + kind + '" startOffset="0" textLength="508" lengthAdjust="spacing">' + esc(ring) + "</textPath></text></svg>" +
-        '<div class="rq">' + svg + '</div><div class="rc">' + code + "</div></div></div>";
-    }
+    if (printer === "round") return roundLabel(kind, svg, code);
     if (printer === "zebra" || printer === "ship") {
       if (kind === "wallet") {
         var cw = byId(S.customers, b.customer_id) || {}, bk = [b.brand, b.model].filter(Boolean).join(" ") || bikeName(b);
