@@ -31,6 +31,7 @@ a{color:#0E7C70}
 .crash{border:2px solid #E5484D}.crash h2{color:#B91C1C;font-size:22px}.crash ol{margin:0 0 10px;padding-left:20px}
 .callbtn{display:block;text-align:center;background:#E5484D;color:#fff;font-weight:800;font-size:19px;text-decoration:none;padding:16px;border-radius:12px}
 .locbtn{display:block;width:100%;margin-top:12px;font:inherit;font-weight:700;font-size:17px;padding:13px;border-radius:12px;border:2px solid #B91C1C;background:#fff;color:#B91C1C;cursor:pointer}.locbtn:disabled{opacity:.6}
+.c911{background:#7F1D1D;margin-bottom:10px}.wherebtn{display:block;width:100%;font:inherit;font-weight:700;font-size:17px;padding:13px;border-radius:12px;border:2px solid #0B1B2B;background:#fff;color:#0B1B2B;cursor:pointer}.wherebtn:disabled{opacity:.6}.whereout{text-align:center;margin-top:8px}.whereout .near{font-weight:800;font-size:19px}.whereout .coords{font-family:ui-monospace,Menlo,monospace;font-size:20px;font-weight:700;margin:2px 0}.whererow{display:flex;gap:8px;justify-content:center;margin-top:8px}.mini{font:inherit;font-size:15px;font-weight:700;padding:8px 14px;border-radius:999px;border:1px solid #C9D2DA;background:#fff;color:#0B1B2B;text-decoration:none;cursor:pointer}
 .crashnote{margin:12px 0 0;padding:10px;background:#FFF1F1;border-radius:8px;font-size:15px}
 .samplebar{background:#0B1B2B;color:#fff;text-align:center;font-size:13px;font-weight:700;padding:8px;border-radius:10px;margin-bottom:12px}.samplebar a{color:#C6F432}
 .sample{background:#F2FBF9}
@@ -103,13 +104,36 @@ a{color:#0E7C70}
   }
   function crashCard(c) {
     var digits = String(c.phone || "").replace(/[^0-9+]/g, "");
-    return '<div class="card crash" role="region" aria-label="Emergency"><h2>🚑 Rider hurt?</h2><ol><li><b>Call 911 first.</b></li><li>Then call the rider\'s emergency contact:</li></ol>' +
+    return '<div class="card crash" role="region" aria-label="Emergency"><h2>🚑 Rider hurt?</h2>' +
+      '<a class="callbtn c911" href="tel:911">📞 Call 911</a>' +
+      '<button type="button" class="wherebtn" id="wherebtn">📍 Where am I? (read this to 911)</button><div id="whereout" class="whereout" aria-live="polite"></div>' +
+      '<p class="small" style="margin:14px 0 6px;font-weight:700">Then call the rider\'s emergency contact:</p>' +
       '<a class="callbtn" href="tel:' + esc(digits) + '">📞 Call ' + esc(c.name) + (c.relation ? " (" + esc(c.relation) + ")" : "") + "</a>" +
       '<div class="small" style="text-align:center;margin-top:6px">' + esc(c.phone) + "</div>" +
       (FAMILY_ALERTS ? '<button type="button" class="locbtn" id="sharelocbtn">📍 Send my location to their family</button><div class="small" id="locout" style="text-align:center"></div>' : "") +
       (c.note ? '<p class="crashnote"><b>Rider note:</b> ' + esc(c.note) + "</p>" : "") +
       '<p class="small" style="margin:10px 0 0;text-align:center">Your bike? <a href="/lock/?c=' + encodeURIComponent(code || "EBP-SAMPLE0001") + '">Save a Crash ID lock-screen picture</a></p></div>';
   }
+  // "Where am I?": the scanner's own location, to read to the 911 operator. Stays on this phone.
+  document.addEventListener("click", function (e) {
+    var wb = e.target.closest && e.target.closest("#wherebtn"); if (!wb) return;
+    var wo = document.getElementById("whereout");
+    if (!navigator.geolocation) { wo.innerHTML = "This phone can't find its location. Tell 911 the nearest street or landmark."; return; }
+    wb.disabled = true; wo.textContent = "Finding your location…";
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      var la = pos.coords.latitude.toFixed(5), lo = pos.coords.longitude.toFixed(5), acc = Math.round(pos.coords.accuracy);
+      var line = la + ", " + lo;
+      wo.innerHTML = '<div class="near" id="nearline">Looking up the area…</div><div class="coords">' + line + '</div><div class="small">GPS coordinates (accurate to about ' + acc + ' m). 911 can use these.</div>' +
+        '<div class="whererow"><button type="button" class="mini" id="copycoords">Copy</button><a class="mini" target="_blank" rel="noopener" href="https://maps.google.com/?q=' + la + "," + lo + '">Open map</a></div>';
+      document.getElementById("copycoords").onclick = function () { try { navigator.clipboard.writeText(line); this.textContent = "Copied"; } catch (x) {} };
+      fetch("https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=" + la + "&longitude=" + lo + "&localityLanguage=en")
+        .then(function (r) { return r.json(); }).then(function (g) {
+          var place = [g.locality || g.city, g.principalSubdivisionCode ? g.principalSubdivisionCode.replace(/^US-/, "") : g.principalSubdivision, g.postcode].filter(Boolean).join(", ");
+          document.getElementById("nearline").textContent = place ? "Near " + place : "";
+        }).catch(function () { var n = document.getElementById("nearline"); if (n) n.textContent = ""; });
+      wb.disabled = false;
+    }, function () { wo.innerHTML = "Location is blocked on this phone. Tell 911 the nearest street, business or landmark."; wb.disabled = false; }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+  });
   // Shareable STOLEN picture (1080×1350, the size Facebook/Instagram posts like).
   function stolenImage(b, done) {
     var go = function () {
